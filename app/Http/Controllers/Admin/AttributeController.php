@@ -60,6 +60,28 @@ class AttributeController extends Controller
         return back()->with('success', "Attribute \"{$data['name']}\" created.");
     }
 
+    public function update(Request $request, Attribute $attribute): RedirectResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:80'],
+            'slug' => ['nullable', 'string', 'max:100'],
+            'type' => ['required', 'in:button,color,select'],
+        ]);
+
+        $slug = Str::slug($data['slug'] ?: $data['name']) ?: $attribute->slug;
+        if ($slug !== $attribute->slug && Attribute::query()->where('slug', $slug)->where('id', '!=', $attribute->id)->exists()) {
+            $slug .= '-'.Str::lower(Str::random(3));
+        }
+
+        $attribute->update([
+            'name' => $data['name'],
+            'slug' => $slug,
+            'type' => $data['type'],
+        ]);
+
+        return back()->with('success', "Attribute \"{$data['name']}\" updated.");
+    }
+
     public function destroy(Attribute $attribute): RedirectResponse
     {
         $attribute->delete();
@@ -85,6 +107,32 @@ class AttributeController extends Controller
         );
 
         return back()->with('success', "Term \"{$data['name']}\" added to {$attribute->name}.");
+    }
+
+    public function updateTerm(Request $request, Attribute $attribute, AttributeTerm $term): RedirectResponse
+    {
+        if ($term->attribute_id !== $attribute->id) {
+            abort(404);
+        }
+
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:80'],
+            'slug' => ['nullable', 'string', 'max:100'],
+            'swatch_value' => ['nullable', 'string', 'max:32'],
+        ]);
+
+        $slug = Str::slug($data['slug'] ?: $data['name']) ?: $term->slug;
+        if ($slug !== $term->slug && AttributeTerm::query()->where('attribute_id', $attribute->id)->where('slug', $slug)->where('id', '!=', $term->id)->exists()) {
+            $slug .= '-'.Str::lower(Str::random(3));
+        }
+
+        $term->update([
+            'name' => $data['name'],
+            'slug' => $slug,
+            'swatch_value' => $attribute->type === 'color' ? ($data['swatch_value'] ?: '#141716') : $term->swatch_value,
+        ]);
+
+        return back()->with('success', "Term \"{$data['name']}\" updated.");
     }
 
     public function destroyTerm(Attribute $attribute, AttributeTerm $term): RedirectResponse

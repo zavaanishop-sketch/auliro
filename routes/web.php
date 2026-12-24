@@ -80,8 +80,10 @@ Route::middleware(['auth', 'permission:admin.access'])->prefix('admin')->name('a
         Route::delete('/products/brands/{brand}', [AdminBrandController::class, 'destroy'])->name('products.brands.destroy');
         Route::get('/products/attributes', [AdminAttributeController::class, 'index'])->name('products.attributes.index');
         Route::post('/products/attributes', [AdminAttributeController::class, 'store'])->name('products.attributes.store');
+        Route::put('/products/attributes/{attribute}', [AdminAttributeController::class, 'update'])->name('products.attributes.update');
         Route::delete('/products/attributes/{attribute}', [AdminAttributeController::class, 'destroy'])->name('products.attributes.destroy');
         Route::post('/products/attributes/{attribute}/terms', [AdminAttributeController::class, 'storeTerm'])->name('products.attributes.terms.store');
+        Route::put('/products/attributes/{attribute}/terms/{term}', [AdminAttributeController::class, 'updateTerm'])->name('products.attributes.terms.update');
         Route::delete('/products/attributes/{attribute}/terms/{term}', [AdminAttributeController::class, 'destroyTerm'])->name('products.attributes.terms.destroy');
         Route::post('/products/bulk', [AdminProductController::class, 'bulk'])->name('products.bulk');
         Route::post('/products/{product}/duplicate', [AdminProductController::class, 'duplicate'])->name('products.duplicate');

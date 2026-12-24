@@ -217,10 +217,63 @@ export default function Product({ product, related = [] }) {
                                     )}
                                 </div>
 
-                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
                                     {attr.terms.map((term) => {
                                         const selected = selectedAttrs[attr.slug] === term.slug;
                                         const available = isTermAvailable(attr.slug, term.slug);
+                                        const isColorSwatch = attr.type === 'color' && Boolean(term.swatch_value);
+
+                                        if (isColorSwatch) {
+                                            return (
+                                                <button
+                                                    key={term.slug}
+                                                    type="button"
+                                                    disabled={!available && !selected}
+                                                    onClick={() => handleSelectAttr(attr.slug, term.slug)}
+                                                    title={`${term.name}${available ? '' : ' (Sold out)'}`}
+                                                    aria-label={`${attr.name}: ${term.name}`}
+                                                    aria-pressed={selected}
+                                                    style={{
+                                                        width: 38,
+                                                        height: 38,
+                                                        padding: 3,
+                                                        borderRadius: '50%',
+                                                        border: selected ? '2px solid #0B201E' : '1px solid #d1d5db',
+                                                        background: '#fff',
+                                                        cursor: available ? 'pointer' : 'not-allowed',
+                                                        display: 'inline-flex',
+                                                        alignItems: 'center',
+                                                        justifyContent: 'center',
+                                                        position: 'relative',
+                                                        opacity: available ? 1 : 0.45,
+                                                        boxShadow: selected ? '0 0 0 1px rgba(11,32,30,0.18)' : 'none',
+                                                    }}
+                                                >
+                                                    <span
+                                                        style={{
+                                                            width: '100%',
+                                                            height: '100%',
+                                                            borderRadius: '50%',
+                                                            backgroundColor: term.swatch_value,
+                                                            border: '1px solid rgba(0,0,0,0.14)',
+                                                            display: 'block',
+                                                        }}
+                                                    />
+                                                    {!available && (
+                                                        <span
+                                                            style={{
+                                                                position: 'absolute',
+                                                                width: 32,
+                                                                height: 1.5,
+                                                                background: '#991b1b',
+                                                                transform: 'rotate(-45deg)',
+                                                            }}
+                                                        />
+                                                    )}
+                                                </button>
+                                            );
+                                        }
+
                                         return (
                                             <button
                                                 key={term.slug}
@@ -243,9 +296,6 @@ export default function Product({ product, related = [] }) {
                                                     gap: 6,
                                                 }}
                                             >
-                                                {attr.type === 'color' && term.swatch_value && (
-                                                    <span className="sf-swatch" style={{ backgroundColor: term.swatch_value }} />
-                                                )}
                                                 {term.name}
                                             </button>
                                         );
