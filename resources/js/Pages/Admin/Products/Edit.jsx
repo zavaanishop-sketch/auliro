@@ -25,6 +25,28 @@ export default function ProductEdit({ product, categories = [], brands = [], att
     const [editingSlug, setEditingSlug] = useState(false);
     const [expandedVariants, setExpandedVariants] = useState({});
     const [bulkAction, setBulkAction] = useState('');
+    const [selectedGlobalAttrs, setSelectedGlobalAttrs] = useState({}); // { attrSlug: [termName, ...] }
+
+    const toggleGlobalTerm = (attrSlug, termName) => {
+        setSelectedGlobalAttrs((prev) => {
+            const current = prev[attrSlug] || [];
+            const next = current.includes(termName)
+                ? current.filter((t) => t !== termName)
+                : [...current, termName];
+            return { ...prev, [attrSlug]: next };
+        });
+    };
+
+    const setAllGlobalTerms = (attr) => {
+        setSelectedGlobalAttrs((prev) => ({
+            ...prev,
+            [attr.slug]: (attr.terms || []).map((t) => t.name),
+        }));
+    };
+
+    const clearGlobalTerms = (attrSlug) => {
+        setSelectedGlobalAttrs((prev) => ({ ...prev, [attrSlug]: [] }));
+    };
 
     const toggleVariantExpand = (idx) => {
         setExpandedVariants((prev) => ({ ...prev, [idx]: !prev[idx] }));
@@ -182,29 +204,71 @@ export default function ProductEdit({ product, categories = [], brands = [], att
     };
 
     const generateVariationsFromCustom = () => {
-        const usable = form.data.custom_attributes
+        // Combine BOTH selected global attribute terms (Color, Size, etc.) AND custom product attributes
+        const globalGroups = Object.values(selectedGlobalAttrs).filter((arr) => arr.length > 0);
+        const customGroups = form.data.custom_attributes
             .filter((a) => a.used_for_variations && a.name.trim() && a.values.trim())
             .map((a) => a.values.split(/[|,]/).map((v) => v.trim()).filter(Boolean))
             .filter((arr) => arr.length > 0);
 
-        if (usable.length === 0) return;
+        const usable = [...globalGroups, ...customGroups];
+        if (usable.length === 0) {
+            window.alert('Please select at least one global attribute term (e.g. Color/Size) or add a custom attribute marked "Used for variations" first.');
+            return;
+        }
+
         const combos = usable.reduce((acc, vals) => acc.flatMap((prefix) => vals.map((v) => [...prefix, v])), [[]]);
+        if (combos.length > 50 && !window.confirm(`This will generate up to ${combos.length} combinations (capped at 50). Continue?`)) {
+            return;
+        }
+
+        const existingTitles = new Set(form.data.variants.map((v) => String(v.title || '').trim().toLowerCase()));
         const limited = combos.slice(0, 50);
-        const generated = limited.map((parts, idx) => ({
-            sku: `${form.data.sku || 'VAR'}-${idx + 1}`,
-            title: parts.join(' / '),
-            regular_price: form.data.regular_price,
-            sale_price: '',
-            manage_stock: true,
-            stock_quantity: 10,
-            stock_status: 'instock',
-            weight_grams: '',
-            media_id: null,
-            image_url: '',
-            is_active: true,
-        }));
+        const generated = limited
+            .map((parts) => parts.join(' / '))
+            .filter((title) => !existingTitles.has(title.toLowerCase()))
+            .map((title, idx) => ({
+                sku: `${form.data.sku || 'VAR'}-${form.data.variants.length + idx + 1}`,
+                title,
+                regular_price: form.data.regular_price,
+                sale_price: '',
+                manage_stock: true,
+                stock_quantity: 10,
+                stock_status: 'instock',
+                weight_grams: '',
+                media_id: null,
+                image_url: '',
+                is_active: true,
+            }));
+
         form.setData('variants', [...form.data.variants, ...generated]);
         setActiveTab('variations');
+    };
+
+    const addAnyWildcardVariation = () => {
+        const attrNames = [
+            ...attributes.filter((a) => (selectedGlobalAttrs[a.slug] || []).length > 0).map((a) => `Any ${a.name}`),
+            ...form.data.custom_attributes.filter((a) => a.used_for_variations && a.name.trim()).map((a) => `Any ${a.name.trim()}`),
+        ];
+        const title = attrNames.length > 0 ? attrNames.join(' / ') : 'Any Size / Any Color';
+        const newIdx = form.data.variants.length;
+        form.setData('variants', [
+            ...form.data.variants,
+            {
+                sku: `${form.data.sku || 'VAR'}-ANY-${newIdx + 1}`,
+                title,
+                regular_price: form.data.regular_price,
+                sale_price: '',
+                manage_stock: true,
+                stock_quantity: 10,
+                stock_status: 'instock',
+                weight_grams: '',
+                media_id: null,
+                image_url: '',
+                is_active: true,
+            },
+        ]);
+        setExpandedVariants((prev) => ({ ...prev, [newIdx]: true }));
     };
 
     const submit = (e) => {
@@ -531,16 +595,64 @@ export default function ProductEdit({ product, categories = [], brands = [], att
                                                 Manage Global Attributes
                                             </Link>
                                         </div>
-                                        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                                            {attributes.map((attr) => (
-                                                <div key={attr.id} style={{ border: '1px solid #DCDBE0', padding: 10, background: '#FAFAFA' }}>
-                                                    <strong>{attr.name}</strong> <span style={{ color: 'var(--adm-muted)', fontSize: 11 }}>({attr.terms?.length || 0} terms)</span>
-                                                    <div style={{ fontSize: 12, color: 'var(--adm-muted)', marginTop: 4 }}>
-                                                        {(attr.terms || []).map((t) => t.name).join(', ')}
+                                        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                                            {attributes.map((attr) => {
+                                                const picked = selectedGlobalAttrs[attr.slug] || [];
+                                                return (
+                                                    <div key={attr.id} style={{ border: '1px solid #DCDBE0', padding: 10, background: '#FAFAFA' }}>
+                                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                                                            <div>
+                                                                <strong>{attr.name}</strong>{' '}
+                                                                <span style={{ color: 'var(--adm-muted)', fontSize: 11 }}>
+                                                                    ({picked.length} / {attr.terms?.length || 0} selected)
+                                                                </span>
+                                                            </div>
+                                                            <div style={{ display: 'flex', gap: 8, fontSize: 11 }}>
+                                                                <button type="button" onClick={() => setAllGlobalTerms(attr)} style={{ border: 0, background: 'none', color: '#2271B1', cursor: 'pointer', padding: 0 }}>Select all</button>
+                                                                <button type="button" onClick={() => clearGlobalTerms(attr.slug)} style={{ border: 0, background: 'none', color: '#646970', cursor: 'pointer', padding: 0 }}>Select none</button>
+                                                            </div>
+                                                        </div>
+                                                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                                                            {(attr.terms || []).map((t) => {
+                                                                const active = picked.includes(t.name);
+                                                                return (
+                                                                    <button
+                                                                        key={t.id}
+                                                                        type="button"
+                                                                        onClick={() => toggleGlobalTerm(attr.slug, t.name)}
+                                                                        style={{
+                                                                            padding: '4px 10px',
+                                                                            border: active ? '1.5px solid #2271B1' : '1px solid #C3C4C7',
+                                                                            background: active ? '#2271B1' : '#FFFFFF',
+                                                                            color: active ? '#FFFFFF' : '#1D2327',
+                                                                            borderRadius: 3,
+                                                                            fontSize: 12,
+                                                                            cursor: 'pointer',
+                                                                            display: 'inline-flex',
+                                                                            alignItems: 'center',
+                                                                            gap: 5,
+                                                                        }}
+                                                                    >
+                                                                        {t.swatch_value && (
+                                                                            <span style={{ width: 10, height: 10, borderRadius: '50%', background: t.swatch_value, border: '1px solid rgba(0,0,0,0.25)' }} />
+                                                                        )}
+                                                                        {t.name}
+                                                                    </button>
+                                                                );
+                                                            })}
+                                                        </div>
                                                     </div>
-                                                </div>
-                                            ))}
+                                                );
+                                            })}
                                         </div>
+
+                                        {form.data.type === 'variable' && (
+                                            <div style={{ marginTop: 14 }}>
+                                                <button type="button" className="adm-btn" onClick={generateVariationsFromCustom}>
+                                                    Generate variations from selected attributes →
+                                                </button>
+                                            </div>
+                                        )}
                                     </div>
                                 )}
 
@@ -556,11 +668,12 @@ export default function ProductEdit({ product, categories = [], brands = [], att
                                                 }}>
                                                     Add variation
                                                 </button>
-                                                {form.data.custom_attributes.some((a) => a.used_for_variations && a.values?.trim()) && (
-                                                    <button type="button" className="adm-btn adm-btn-secondary" onClick={generateVariationsFromCustom}>
-                                                        Generate variations
-                                                    </button>
-                                                )}
+                                                <button type="button" className="adm-btn adm-btn-secondary" onClick={addAnyWildcardVariation} title="Applies one price/stock across all attribute combinations">
+                                                    + Any (All Combos)
+                                                </button>
+                                                <button type="button" className="adm-btn" onClick={generateVariationsFromCustom}>
+                                                    Generate variations
+                                                </button>
                                                 <select className="adm-select" style={{ width: 190 }} value={bulkAction} onChange={(e) => setBulkAction(e.target.value)}>
                                                     <option value="">Bulk actions</option>
                                                     <option value="set_regular_price">Set regular prices</option>

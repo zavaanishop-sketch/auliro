@@ -20,9 +20,21 @@ export default function Product({ product, related = [] }) {
 
     const matchedVariant = useMemo(() => {
         if (!isVariable) return null;
-        return product.variants.find((v) =>
+        // 1. Exact attribute match first
+        const exact = product.variants.find((v) =>
             product.attributes.every((attr) => selectedAttrs[attr.slug] && v.attributes?.[attr.slug] === selectedAttrs[attr.slug])
-        ) || null;
+        );
+        if (exact) return exact;
+        // 2. WooCommerce-style wildcard "Any" fallback (only when all shown attributes are chosen)
+        const allChosen = product.attributes.every((attr) => Boolean(selectedAttrs[attr.slug]));
+        if (allChosen) {
+            return product.variants.find((v) => {
+                const isAnyLabel = /\bany\b/i.test(v.title || '');
+                const partialMatch = Object.entries(v.attributes || {}).every(([k, val]) => !val || selectedAttrs[k] === val);
+                return (isAnyLabel || Object.keys(v.attributes || {}).length === 0) && partialMatch;
+            }) || null;
+        }
+        return null;
     }, [isVariable, product.variants, product.attributes, selectedAttrs]);
 
     const handleSelectAttr = (attrSlug, termSlug) => {
