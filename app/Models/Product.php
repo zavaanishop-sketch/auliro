@@ -183,8 +183,24 @@ class Product extends Model
         $savingsMinor = max(0, $regularMin - $minPrice);
 
         $swatches = [];
+        $attributes = [];
         foreach ($activeVariants as $variant) {
             foreach ($variant->attributeTerms as $term) {
+                $attrSlug = $term->attribute?->slug ?? (string) $term->attribute_id;
+                if (! isset($attributes[$attrSlug])) {
+                    $attributes[$attrSlug] = [
+                        'name' => $term->attribute?->name ?? ucfirst($attrSlug),
+                        'slug' => $attrSlug,
+                        'type' => $term->attribute?->type ?? 'button',
+                        'terms' => [],
+                    ];
+                }
+                $attributes[$attrSlug]['terms'][$term->slug] = [
+                    'id' => $term->id,
+                    'name' => $term->name,
+                    'slug' => $term->slug,
+                    'swatch_value' => $term->swatch_value,
+                ];
                 if ($term->attribute?->type === 'color' && $term->swatch_value) {
                     $swatches[$term->slug] = [
                         'name' => $term->name,
@@ -194,6 +210,11 @@ class Product extends Model
                 }
             }
         }
+        $attributesList = array_values(array_map(function ($a) {
+            $a['terms'] = array_values($a['terms']);
+
+            return $a;
+        }, $attributes));
 
         return [
             'id' => $this->id,
@@ -216,6 +237,7 @@ class Product extends Model
             'in_stock' => $inStock,
             'stock_status' => $inStock ? 'instock' : 'outofstock',
             'swatches' => array_values($swatches),
+            'attributes' => $attributesList,
             'is_featured' => $this->is_featured,
             'variants' => $this->type === 'variable'
                 ? $activeVariants->map(fn (ProductVariant $v) => $v->toStorefrontArray($this))->values()->all()
