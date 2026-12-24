@@ -53,7 +53,7 @@ export default function StorefrontLayout({ children }) {
                 <nav className="sf-nav-bar" aria-label="Primary categories">
                     <div className="sf-nav-list">
                         <Link href="/shop">Shop All</Link>
-                        {navCategories.map((cat) => (
+                        {navCategories.slice(0, 7).map((cat) => (
                             <Link key={cat.id} href={`/collections/${cat.slug}`}>
                                 {cat.name}
                             </Link>
@@ -103,23 +103,23 @@ export default function StorefrontLayout({ children }) {
                 <div className="sf-container">
                     <div className="sf-footer-grid">
                         <div>
-                            <div style={{ fontFamily: 'var(--sf-font-serif)', fontSize: 22, letterSpacing: '0.12em', color: 'var(--sf-ink)', marginBottom: 8 }}>
+                            <div style={{ fontFamily: 'var(--sf-font-serif)', fontSize: 26, letterSpacing: '0.18em', color: '#FFFFFF', marginBottom: 10 }}>
                                 {store?.name || 'AULIRO'}
                             </div>
-                            <p style={{ margin: 0 }}>{store?.tagline || 'Quiet Fashion & Everyday Craft'}</p>
-                            <p style={{ margin: '8px 0 0' }}>{store?.address}</p>
+                            <p style={{ margin: 0, color: '#BFB7AD' }}>{store?.tagline || 'Quiet Fashion & Everyday Craft'}</p>
+                            <p style={{ margin: '10px 0 0', color: '#A59D92', fontSize: 12 }}>{store?.address}</p>
                         </div>
                         <div>
-                            <div style={{ color: 'var(--sf-ink)', fontWeight: 600, marginBottom: 8 }}>Shop</div>
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                                {navCategories.slice(0, 4).map((c) => (
+                            <div style={{ color: '#FFFFFF', fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', fontSize: 11, marginBottom: 12 }}>Shop</div>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                                {navCategories.slice(0, 5).map((c) => (
                                     <Link key={c.id} href={`/collections/${c.slug}`}>{c.name}</Link>
                                 ))}
                             </div>
                         </div>
                         <div>
-                            <div style={{ color: 'var(--sf-ink)', fontWeight: 600, marginBottom: 8 }}>Customer Care</div>
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                            <div style={{ color: '#FFFFFF', fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', fontSize: 11, marginBottom: 12 }}>Customer Care</div>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                                 <Link href="/track-order">Track Your Order</Link>
                                 <Link href="/pages/delivery-exchange">Delivery & Exchange</Link>
                                 <Link href="/pages/faqs">FAQs</Link>
@@ -127,9 +127,14 @@ export default function StorefrontLayout({ children }) {
                             </div>
                         </div>
                         <div>
-                            <div style={{ color: 'var(--sf-ink)', fontWeight: 600, marginBottom: 8 }}>Contact</div>
-                            <p style={{ margin: '0 0 4px' }}>{store?.phone}</p>
-                            <p style={{ margin: 0 }}>{store?.email}</p>
+                            <div style={{ color: '#FFFFFF', fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', fontSize: 11, marginBottom: 12 }}>Studio & Support</div>
+                            <p style={{ margin: '0 0 6px' }}>{store?.phone}</p>
+                            <p style={{ margin: '0 0 12px' }}>{store?.email}</p>
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, fontSize: 11 }}>
+                                <span style={{ border: '1px solid rgba(255,255,255,0.22)', padding: '3px 8px' }}>COD</span>
+                                <span style={{ border: '1px solid rgba(255,255,255,0.22)', padding: '3px 8px' }}>bKash</span>
+                                <span style={{ border: '1px solid rgba(255,255,255,0.22)', padding: '3px 8px' }}>Bank</span>
+                            </div>
                         </div>
                     </div>
                     <div style={{ paddingTop: 16, display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, fontSize: 12 }}>

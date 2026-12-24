@@ -26,14 +26,31 @@ class StorefrontController extends Controller
             ->filter(fn (HomeSection $s) => $s->isVisibleNow())
             ->values();
 
+        $excludedCategorySlugs = ['uncategorized', 'related-product', 'regular', 'new', 'on-sale', 'best-sale', 'flat-20-off', 'stitch'];
         $categories = Category::query()
             ->where('is_active', true)
             ->whereNull('parent_id')
-            ->orderBy('sort_order')
-            ->get(['id', 'name', 'name_bn', 'slug']);
+            ->whereNotIn('slug', $excludedCategorySlugs)
+            ->withCount(['products' => fn ($q) => $q->where('status', 'published')])
+            ->with(['image', 'products' => fn ($q) => $q->where('status', 'published')->whereNotNull('featured_media_id')->with('featuredMedia')->latest('published_at')->take(1)])
+            ->orderByDesc('products_count')
+            ->take(8)
+            ->get()
+            ->map(fn (Category $c) => [
+                'id' => $c->id,
+                'name' => $c->name,
+                'name_bn' => $c->name_bn,
+                'slug' => $c->slug,
+                'products_count' => $c->products_count,
+                'image_url' => $c->image?->url ?? $c->products->first()?->featuredMedia?->url,
+            ])
+            ->filter(fn ($c) => $c['products_count'] > 0)
+            ->values()
+            ->all();
 
         $newArrivals = Product::query()
             ->published()
+            ->whereNotNull('featured_media_id')
             ->with(['featuredMedia', 'variants.attributeTerms.attribute', 'variants.media'])
             ->latest('published_at')
             ->take(8)
@@ -43,13 +60,21 @@ class StorefrontController extends Controller
 
         $featuredProducts = Product::query()
             ->published()
-            ->where('is_featured', true)
+            ->whereNotNull('featured_media_id')
             ->with(['featuredMedia', 'variants.attributeTerms.attribute', 'variants.media'])
-            ->orderBy('menu_order')
+            ->orderByDesc('is_featured')
+            ->orderByRaw('CASE WHEN sale_price_minor IS NOT NULL AND sale_price_minor < regular_price_minor THEN 0 ELSE 1 END')
+            ->latest('published_at')
+            ->skip(4)
             ->take(8)
             ->get()
             ->map(fn (Product $p) => $p->toCardArray())
             ->all();
+
+        $heroProducts = collect($newArrivals)->take(3)->values()->all();
+        $editorialProduct = collect($featuredProducts)->firstWhere('image_url')
+            ?? collect($newArrivals)->skip(1)->first()
+            ?? null;
 
         $reviews = Review::query()
             ->where('status', 'approved')
@@ -63,6 +88,8 @@ class StorefrontController extends Controller
             'categories' => $categories,
             'newArrivals' => $newArrivals,
             'featuredProducts' => $featuredProducts,
+            'heroProducts' => $heroProducts,
+            'editorialProduct' => $editorialProduct,
             'reviews' => $reviews,
         ]);
     }

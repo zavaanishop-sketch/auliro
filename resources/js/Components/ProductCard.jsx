@@ -4,26 +4,44 @@ import { Link, router } from '@inertiajs/react';
 export default function ProductCard({ product }) {
     const quickAdd = (e) => {
         e.preventDefault();
+        e.stopPropagation();
         router.post('/cart/add', { product_id: product.id, quantity: 1 }, { preserveScroll: true });
     };
 
+    const discountPct = product.on_sale && product.regular_price_minor > 0
+        ? Math.round(((product.regular_price_minor - product.price_minor) / product.regular_price_minor) * 100)
+        : 0;
+
     return (
         <article className="sf-card">
-            <Link href={`/products/${product.slug}`} className="sf-card-media">
-                {product.image_url && (
-                    <img
-                        src={product.image_url}
-                        alt={product.title}
-                        loading="lazy"
-                        width="360"
-                        height="480"
-                    />
+            <div className="sf-card-media">
+                <Link href={`/products/${product.slug}`} style={{ display: 'block', width: '100%', height: '100%' }}>
+                    {product.image_url && (
+                        <img
+                            src={product.image_url}
+                            alt={product.title}
+                            loading="lazy"
+                            width="450"
+                            height="600"
+                        />
+                    )}
+                </Link>
+
+                {!product.in_stock && <span className="sf-badge sf-badge-dark">Sold Out</span>}
+                {product.in_stock && discountPct > 0 && (
+                    <span className="sf-badge">−{discountPct}%</span>
                 )}
-                {!product.in_stock && <span className="sf-badge">Sold Out</span>}
-                {product.in_stock && product.on_sale && product.savings_formatted && (
-                    <span className="sf-badge">Save {product.savings_formatted}</span>
+
+                {product.type === 'simple' && product.in_stock ? (
+                    <button type="button" className="sf-card-quick" onClick={quickAdd}>
+                        + Quick Add
+                    </button>
+                ) : (
+                    <Link href={`/products/${product.slug}`} className="sf-card-quick">
+                        {product.in_stock ? 'Select Size' : 'View Details'}
+                    </Link>
                 )}
-            </Link>
+            </div>
 
             <div className="sf-card-body">
                 <Link href={`/products/${product.slug}`} className="sf-card-title">
@@ -35,11 +53,14 @@ export default function ProductCard({ product }) {
                     {product.on_sale && (
                         <span className="sf-price-was">{product.regular_price_formatted}</span>
                     )}
+                    {product.on_sale && product.savings_formatted && (
+                        <span className="sf-price-save">Save {product.savings_formatted}</span>
+                    )}
                 </div>
 
                 {product.swatches?.length > 0 && (
                     <div className="sf-swatches" aria-label="Available colors">
-                        {product.swatches.map((sw) => (
+                        {product.swatches.slice(0, 6).map((sw) => (
                             <span
                                 key={sw.slug}
                                 className="sf-swatch"
@@ -49,27 +70,6 @@ export default function ProductCard({ product }) {
                         ))}
                     </div>
                 )}
-
-                <div style={{ marginTop: 8 }}>
-                    {product.type === 'simple' && product.in_stock ? (
-                        <button
-                            type="button"
-                            className="sf-btn sf-btn-outline"
-                            style={{ width: '100%', minHeight: 38, padding: '0 12px' }}
-                            onClick={quickAdd}
-                        >
-                            Add to Bag
-                        </button>
-                    ) : (
-                        <Link
-                            href={`/products/${product.slug}`}
-                            className="sf-btn sf-btn-outline"
-                            style={{ width: '100%', minHeight: 38, padding: '0 12px' }}
-                        >
-                            {product.in_stock ? 'Select Size' : 'View Details'}
-                        </Link>
-                    )}
-                </div>
             </div>
         </article>
     );
