@@ -58,10 +58,10 @@ class ImportWooCommerceJson extends Command
         DB::transaction(function () use ($data, $upsertMedia): void {
             if ($this->option('replace-demo')) {
                 $this->info('Replacing demo placeholder products and categories...');
-                DB::table('category_product')->truncate();
-                DB::table('product_tag')->truncate();
-                DB::table('product_media')->truncate();
-                DB::table('variant_attribute_values')->truncate();
+                DB::table('category_product')->delete();
+                DB::table('product_tag')->delete();
+                DB::table('product_media')->delete();
+                DB::table('variant_attribute_values')->delete();
                 ProductVariant::query()->withTrashed()->forceDelete();
                 Product::query()->withTrashed()->forceDelete();
                 Category::query()->update(['is_active' => false]);
