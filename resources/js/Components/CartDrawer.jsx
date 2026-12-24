@@ -116,7 +116,7 @@ export default function CartDrawer({ open, onClose, cartCount = 0, cartSummary }
                                 }}
                                 style={{
                                     padding: '10px 22px',
-                                    background: '#EE7E3C',
+                                    background: '#111111',
                                     color: '#FFFFFF',
                                     border: 0,
                                     fontSize: 12,
@@ -206,7 +206,7 @@ export default function CartDrawer({ open, onClose, cartCount = 0, cartSummary }
                                             </button>
                                         </div>
 
-                                        <div style={{ fontSize: 13.5, fontWeight: 700, color: '#EE7E3C' }}>
+                                        <div style={{ fontSize: 13.5, fontWeight: 700, color: '#111111' }}>
                                             ৳{Math.round((line.subtotal_minor || 0) / 100).toLocaleString('en-IN')}
                                         </div>
                                     </div>
@@ -236,7 +236,7 @@ export default function CartDrawer({ open, onClose, cartCount = 0, cartSummary }
                                 justifyContent: 'center',
                                 width: '100%',
                                 height: 44,
-                                background: '#EE7E3C',
+                                background: '#111111',
                                 color: '#FFFFFF',
                                 fontSize: 12,
                                 fontWeight: 700,

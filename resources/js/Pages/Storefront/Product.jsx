@@ -758,7 +758,7 @@ export default function Product({ product, related = [] }) {
                                         height: 44,
                                         border: 0,
                                         borderRadius: 2,
-                                        background: canBuy ? '#EE7E3C' : '#9CA3AF',
+                                        background: canBuy ? '#111111' : '#9CA3AF',
                                         color: '#FFFFFF',
                                         fontSize: 11.5,
                                         fontWeight: 600,

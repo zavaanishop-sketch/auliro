@@ -3,7 +3,7 @@ import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { Banknote, Check, ChevronDown, ChevronUp, CreditCard, Smartphone, Trash2 } from 'lucide-react';
 import StorefrontLayout from '../../Layouts/StorefrontLayout';
 
-const ORANGE = '#EE7E3C';
+const ORANGE = '#111111';
 
 const cardStyle = {
     background: '#FFFFFF',
