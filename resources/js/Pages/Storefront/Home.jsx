@@ -107,7 +107,7 @@ export default function Home({
                                 <div className="sf-eyebrow">Just Unveiled</div>
                                 <h2 className="sf-h2">New <em>Arrivals</em></h2>
                             </div>
-                            <Link href="/shop" className="sf-view-all">View All 73</Link>
+                            <Link href="/shop" className="sf-view-all">View All</Link>
                         </div>
                         <div className="sf-grid">
                             {newArrivals.map((p) => (
