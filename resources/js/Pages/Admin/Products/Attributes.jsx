@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Head, router, useForm } from '@inertiajs/react';
 import AdminLayout from '../../../Layouts/AdminLayout';
 
@@ -10,6 +10,157 @@ const TYPE_LABELS = {
     color: 'Color',
     select: 'Select',
 };
+
+const WP_PALETTE = [
+    '#000000', '#FFFFFF', '#6B7280', '#D1D5DB',
+    '#DC2626', '#991B1B', '#E11D48', '#F472B6',
+    '#EA580C', '#F59E0B', '#FACC15', '#FEF3C7',
+    '#15803D', '#004D40', '#0D9488', '#84CC16',
+    '#1E3A8A', '#2563EB', '#0284C7', '#7E22CE',
+    '#78350F', '#A16207', '#D6C7B2', '#4D7C0F',
+];
+
+function WpColorPicker({ value, onChange, defaultColor = '#004D40' }) {
+    const [open, setOpen] = useState(false);
+    const wrapRef = useRef(null);
+    const safeColor = /^#[0-9A-Fa-f]{6}$/.test(value || '') ? value : defaultColor;
+
+    useEffect(() => {
+        const handleOutside = (e) => {
+            if (wrapRef.current && !wrapRef.current.contains(e.target)) {
+                setOpen(false);
+            }
+        };
+        document.addEventListener('mousedown', handleOutside);
+        return () => document.removeEventListener('mousedown', handleOutside);
+    }, []);
+
+    return (
+        <div ref={wrapRef} style={{ position: 'relative', display: 'inline-block' }}>
+            {/* Authentic WordPress "Select Color" split button */}
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <button
+                    type="button"
+                    onClick={() => setOpen((v) => !v)}
+                    style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        padding: 0,
+                        border: '1px solid #8c8f94',
+                        borderRadius: 3,
+                        overflow: 'hidden',
+                        background: '#f6f7f7',
+                        cursor: 'pointer',
+                        height: 32,
+                    }}
+                >
+                    <span style={{
+                        width: 32,
+                        height: '100%',
+                        backgroundColor: safeColor,
+                        borderRight: '1px solid #8c8f94',
+                        display: 'inline-block',
+                    }} />
+                    <span style={{ padding: '0 10px', fontSize: 12.5, color: '#2c3338', fontWeight: 500 }}>
+                        Select Color
+                    </span>
+                </button>
+                <input
+                    type="text"
+                    className="adm-input"
+                    value={value || ''}
+                    onChange={(e) => onChange(e.target.value)}
+                    placeholder="#004D40"
+                    style={{ width: 92, height: 32, fontFamily: 'monospace', fontSize: 12 }}
+                />
+            </div>
+
+            {open && (
+                <div
+                    style={{
+                        position: 'absolute',
+                        top: 'calc(100% + 6px)',
+                        left: 0,
+                        width: 248,
+                        background: '#fff',
+                        border: '1px solid #c3c4c7',
+                        borderRadius: 3,
+                        boxShadow: '0 4px 14px rgba(0,0,0,0.14)',
+                        padding: 10,
+                        zIndex: 60,
+                    }}
+                >
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8, gap: 6 }}>
+                        <input
+                            type="text"
+                            className="adm-input"
+                            value={value || ''}
+                            onChange={(e) => onChange(e.target.value)}
+                            style={{ width: 102, height: 28, fontFamily: 'monospace', fontSize: 12, padding: '0 6px' }}
+                        />
+                        <div style={{ display: 'flex', gap: 4 }}>
+                            <button
+                                type="button"
+                                className="adm-btn adm-btn-secondary"
+                                style={{ padding: '2px 8px', fontSize: 11.5, height: 28 }}
+                                onClick={() => onChange(defaultColor)}
+                            >
+                                Default
+                            </button>
+                            <button
+                                type="button"
+                                className="adm-btn adm-btn-secondary"
+                                style={{ padding: '2px 8px', fontSize: 11.5, height: 28 }}
+                                onClick={() => onChange('#FFFFFF')}
+                            >
+                                Clear
+                            </button>
+                        </div>
+                    </div>
+
+                    {/* Full native spectrum picker */}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10, paddingBottom: 10, borderBottom: '1px solid #eee' }}>
+                        <input
+                            type="color"
+                            value={safeColor}
+                            onChange={(e) => onChange(e.target.value.toUpperCase())}
+                            aria-label="Open full color spectrum"
+                            style={{ width: '100%', height: 34, padding: 1, border: '1px solid #c3c4c7', borderRadius: 2, cursor: 'pointer', background: '#fff' }}
+                        />
+                    </div>
+
+                    {/* Quick Palette Swatches */}
+                    <div style={{ fontSize: 11, color: '#646970', marginBottom: 6 }}>Palette</div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(8, 1fr)', gap: 5 }}>
+                        {WP_PALETTE.map((hex) => {
+                            const active = safeColor.toLowerCase() === hex.toLowerCase();
+                            return (
+                                <button
+                                    key={hex}
+                                    type="button"
+                                    title={hex}
+                                    onClick={() => {
+                                        onChange(hex);
+                                        setOpen(false);
+                                    }}
+                                    style={{
+                                        width: 24,
+                                        height: 24,
+                                        padding: 0,
+                                        borderRadius: 2,
+                                        backgroundColor: hex,
+                                        border: active ? '2px solid #2271b1' : '1px solid rgba(0,0,0,0.2)',
+                                        cursor: 'pointer',
+                                    }}
+                                />
+                            );
+                        })}
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+}
 
 const fieldLabel = {
     display: 'block',
@@ -130,32 +281,13 @@ function ConfigureTermsView({ attr, onBack }) {
 
                     {isColor && (
                         <div>
-                            <label htmlFor="term-color" style={fieldLabel}>Color</label>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                                <input
-                                    id="term-color"
-                                    type="color"
-                                    value={form.data.swatch_value}
-                                    onChange={(e) => form.setData('swatch_value', e.target.value)}
-                                    style={{
-                                        width: 44,
-                                        height: 34,
-                                        padding: 2,
-                                        border: '1px solid #8c8f94',
-                                        borderRadius: 3,
-                                        background: '#fff',
-                                        cursor: 'pointer',
-                                    }}
-                                />
-                                <input
-                                    className="adm-input"
-                                    style={{ width: 110, fontFamily: 'monospace', fontSize: 12.5 }}
-                                    value={form.data.swatch_value}
-                                    onChange={(e) => form.setData('swatch_value', e.target.value)}
-                                    placeholder="#004D40"
-                                />
-                            </div>
-                            <span style={fieldDesc}>Choose the exact swatch color displayed on product pages.</span>
+                            <label style={fieldLabel}>Color</label>
+                            <WpColorPicker
+                                value={form.data.swatch_value}
+                                onChange={(val) => form.setData('swatch_value', val)}
+                                defaultColor="#004D40"
+                            />
+                            <span style={fieldDesc}>Click <strong>Select Color</strong> to open the WordPress-style color palette or pick any custom shade.</span>
                         </div>
                     )}
 
