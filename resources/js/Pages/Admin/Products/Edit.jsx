@@ -23,6 +23,53 @@ export default function ProductEdit({ product, categories = [], brands = [], att
     const [featuredPreview, setFeaturedPreview] = useState(product?.featured_image_url || '');
     const [galleryItems, setGalleryItems] = useState(product?.gallery_items || []);
     const [editingSlug, setEditingSlug] = useState(false);
+    const [expandedVariants, setExpandedVariants] = useState({});
+    const [bulkAction, setBulkAction] = useState('');
+
+    const toggleVariantExpand = (idx) => {
+        setExpandedVariants((prev) => ({ ...prev, [idx]: !prev[idx] }));
+    };
+
+    const expandAllVariants = (open) => {
+        const next = {};
+        form.data.variants.forEach((_, idx) => { next[idx] = open; });
+        setExpandedVariants(next);
+    };
+
+    const runBulkAction = () => {
+        if (!bulkAction || form.data.variants.length === 0) return;
+        if (bulkAction === 'delete_all') {
+            if (confirm(`Delete all ${form.data.variants.length} variations?`)) {
+                form.setData('variants', []);
+            }
+            setBulkAction('');
+            return;
+        }
+        if (bulkAction === 'set_regular_price') {
+            const val = window.prompt('Enter Regular price (৳) for ALL variations:', form.data.regular_price || '');
+            if (val !== null && val !== '') {
+                form.setData('variants', form.data.variants.map((v) => ({ ...v, regular_price: val })));
+            }
+        } else if (bulkAction === 'set_sale_price') {
+            const val = window.prompt('Enter Sale price (৳) for ALL variations (leave blank to clear):', '');
+            if (val !== null) {
+                form.setData('variants', form.data.variants.map((v) => ({ ...v, sale_price: val })));
+            }
+        } else if (bulkAction === 'set_stock_qty') {
+            const val = window.prompt('Enter Stock quantity for ALL variations:', '10');
+            if (val !== null && val !== '') {
+                const qty = parseInt(val, 10) || 0;
+                form.setData('variants', form.data.variants.map((v) => ({ ...v, manage_stock: true, stock_quantity: qty, stock_status: qty > 0 ? 'instock' : 'outofstock' })));
+            }
+        } else if (bulkAction === 'status_instock') {
+            form.setData('variants', form.data.variants.map((v) => ({ ...v, stock_status: 'instock' })));
+        } else if (bulkAction === 'status_outofstock') {
+            form.setData('variants', form.data.variants.map((v) => ({ ...v, stock_status: 'outofstock' })));
+        } else if (bulkAction === 'enable_all') {
+            form.setData('variants', form.data.variants.map((v) => ({ ...v, is_active: true })));
+        }
+        setBulkAction('');
+    };
 
     const form = useForm({
         title: product?.title || '',
@@ -499,32 +546,158 @@ export default function ProductEdit({ product, categories = [], brands = [], att
 
                                 {activeTab === 'variations' && form.data.type === 'variable' && (
                                     <div>
-                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                                            <strong>Variations ({form.data.variants.length})</strong>
-                                            <button type="button" className="adm-btn adm-btn-secondary" onClick={addVariantRow}>+ Add variation</button>
-                                        </div>
-                                        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, maxHeight: 460, overflowY: 'auto' }}>
-                                            {form.data.variants.map((v, idx) => (
-                                                <div key={idx} style={{ border: '1px solid #DCDBE0', padding: 10, background: '#FAFAFA', display: 'grid', gridTemplateColumns: '52px repeat(auto-fit, minmax(110px, 1fr)) 32px', gap: 8, alignItems: 'center' }}>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => setMediaModal({ variantIdx: idx })}
-                                                        style={{ width: 48, height: 48, padding: 0, border: '1px dashed #8C8F94', background: '#fff', cursor: 'pointer', overflow: 'hidden' }}
-                                                        title="Pick variation image"
-                                                    >
-                                                        {v.image_url ? <img src={v.image_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <ImageIcon size={16} color="#8C8F94" />}
+                                        {/* Classic WooCommerce Variations Top Bar */}
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, paddingBottom: 12, marginBottom: 12, borderBottom: '1px solid #DCDBE0' }}>
+                                            <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                                                <button type="button" className="adm-btn adm-btn-secondary" onClick={() => {
+                                                    const newIdx = form.data.variants.length;
+                                                    addVariantRow();
+                                                    setExpandedVariants((prev) => ({ ...prev, [newIdx]: true }));
+                                                }}>
+                                                    Add variation
+                                                </button>
+                                                {form.data.custom_attributes.some((a) => a.used_for_variations && a.values?.trim()) && (
+                                                    <button type="button" className="adm-btn adm-btn-secondary" onClick={generateVariationsFromCustom}>
+                                                        Generate variations
                                                     </button>
-                                                    <input className="adm-input" placeholder="Option (e.g. Ivory / M)" value={v.title || ''} onChange={(e) => updateVariant(idx, 'title', e.target.value)} />
-                                                    <input className="adm-input" placeholder="SKU" value={v.sku || ''} onChange={(e) => updateVariant(idx, 'sku', e.target.value)} />
-                                                    <input type="number" step="0.01" className="adm-input" placeholder="Regular ৳" value={v.regular_price || ''} onChange={(e) => updateVariant(idx, 'regular_price', e.target.value)} />
-                                                    <input type="number" step="0.01" className="adm-input" placeholder="Sale ৳" value={v.sale_price || ''} onChange={(e) => updateVariant(idx, 'sale_price', e.target.value)} />
-                                                    <input type="number" className="adm-input" placeholder="Qty" value={v.stock_quantity ?? 0} onChange={(e) => updateVariant(idx, 'stock_quantity', parseInt(e.target.value, 10) || 0)} />
-                                                    <button type="button" onClick={() => removeVariant(idx)} style={{ border: 0, background: 'none', color: 'var(--adm-danger)', cursor: 'pointer' }} title="Remove variation">
-                                                        <Trash2 size={14} />
-                                                    </button>
-                                                </div>
-                                            ))}
+                                                )}
+                                                <select className="adm-select" style={{ width: 190 }} value={bulkAction} onChange={(e) => setBulkAction(e.target.value)}>
+                                                    <option value="">Bulk actions</option>
+                                                    <option value="set_regular_price">Set regular prices</option>
+                                                    <option value="set_sale_price">Set sale prices</option>
+                                                    <option value="set_stock_qty">Set stock quantity</option>
+                                                    <option value="status_instock">Set status — In stock</option>
+                                                    <option value="status_outofstock">Set status — Out of stock</option>
+                                                    <option value="enable_all">Enable all</option>
+                                                    <option value="delete_all">Delete all variations</option>
+                                                </select>
+                                                <button type="button" className="adm-btn adm-btn-secondary" onClick={runBulkAction} disabled={!bulkAction}>Apply</button>
+                                            </div>
+
+                                            <div style={{ fontSize: 12, color: 'var(--adm-muted)', display: 'flex', gap: 8, alignItems: 'center' }}>
+                                                <span><strong>{form.data.variants.length}</strong> variations</span>
+                                                <button type="button" onClick={() => expandAllVariants(true)} style={{ border: 0, background: 'none', color: '#2271B1', cursor: 'pointer', padding: 0 }}>Expand</button>
+                                                <span>/</span>
+                                                <button type="button" onClick={() => expandAllVariants(false)} style={{ border: 0, background: 'none', color: '#2271B1', cursor: 'pointer', padding: 0 }}>Close</button>
+                                            </div>
                                         </div>
+
+                                        {form.data.variants.length === 0 ? (
+                                            <div style={{ padding: 28, textAlign: 'center', background: '#FAFAFA', border: '1px dashed #C3C4C7', color: 'var(--adm-muted)' }}>
+                                                No variations yet. Click <strong>Add variation</strong> or use <strong>Attributes → Generate variations</strong>.
+                                            </div>
+                                        ) : (
+                                            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 620, overflowY: 'auto' }}>
+                                                {form.data.variants.map((v, idx) => {
+                                                    const isOpen = Boolean(expandedVariants[idx]);
+                                                    return (
+                                                        <div key={idx} style={{ border: '1px solid #C3C4C7', background: '#FFFFFF' }}>
+                                                            {/* Collapsed Header Bar */}
+                                                            <div
+                                                                onClick={() => toggleVariantExpand(idx)}
+                                                                style={{
+                                                                    display: 'flex',
+                                                                    alignItems: 'center',
+                                                                    justifyContent: 'space-between',
+                                                                    gap: 10,
+                                                                    padding: '9px 12px',
+                                                                    background: isOpen ? '#F0F6FC' : '#FAFAFA',
+                                                                    cursor: 'pointer',
+                                                                    borderBottom: isOpen ? '1px solid #DCDBE0' : 'none',
+                                                                }}
+                                                            >
+                                                                <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                                                                    <strong style={{ color: '#50575E', fontSize: 12 }}>#{idx + 1}</strong>
+                                                                    <span style={{ fontWeight: 600 }}>{v.title || `Variation ${idx + 1}`}</span>
+                                                                    {v.sku && <code style={{ fontSize: 11, color: '#646970' }}>{v.sku}</code>}
+                                                                    <span style={{ fontSize: 12 }}>
+                                                                        {v.sale_price ? `৳${v.sale_price} (was ৳${v.regular_price})` : (v.regular_price ? `৳${v.regular_price}` : '')}
+                                                                    </span>
+                                                                    <span className={`adm-pill ${v.stock_status === 'instock' ? 'adm-pill-green' : 'adm-pill-red'}`}>
+                                                                        {v.manage_stock ? `${v.stock_quantity ?? 0} in stock` : (v.stock_status || 'instock')}
+                                                                    </span>
+                                                                    {!v.is_active && <span className="adm-pill adm-pill-amber">Disabled</span>}
+                                                                </div>
+                                                                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }} onClick={(e) => e.stopPropagation()}>
+                                                                    <button type="button" onClick={() => toggleVariantExpand(idx)} style={{ border: 0, background: 'none', color: '#2271B1', cursor: 'pointer', fontSize: 12 }}>
+                                                                        {isOpen ? 'Close ▲' : 'Edit ▼'}
+                                                                    </button>
+                                                                    <button type="button" onClick={() => { if (confirm('Remove this variation?')) removeVariant(idx); }} style={{ border: 0, background: 'none', color: 'var(--adm-danger)', cursor: 'pointer', fontSize: 12 }}>
+                                                                        Remove
+                                                                    </button>
+                                                                </div>
+                                                            </div>
+
+                                                            {/* Expanded Classic WooCommerce Variation Fields */}
+                                                            {isOpen && (
+                                                                <div style={{ padding: 14, display: 'grid', gridTemplateColumns: '84px minmax(0, 1fr)', gap: 16 }}>
+                                                                    <div>
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={() => setMediaModal({ variantIdx: idx })}
+                                                                            style={{ width: 78, height: 96, padding: 0, border: '1px dashed #8C8F94', background: '#FAFAFA', cursor: 'pointer', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                                                                            title="Set variation image"
+                                                                        >
+                                                                            {v.image_url ? <img src={v.image_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <ImageIcon size={22} color="#8C8F94" />}
+                                                                        </button>
+                                                                        {v.image_url && (
+                                                                            <button type="button" onClick={() => { updateVariant(idx, 'media_id', null); updateVariant(idx, 'image_url', ''); }} style={{ border: 0, background: 'none', color: 'var(--adm-danger)', fontSize: 11, cursor: 'pointer', padding: '4px 0' }}>
+                                                                                Remove
+                                                                            </button>
+                                                                        )}
+                                                                    </div>
+
+                                                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 10 }}>
+                                                                        <div>
+                                                                            <label style={{ display: 'block', fontSize: 11.5, marginBottom: 3 }}>Variation Label</label>
+                                                                            <input className="adm-input" placeholder="e.g. Ivory / M" value={v.title || ''} onChange={(e) => updateVariant(idx, 'title', e.target.value)} />
+                                                                        </div>
+                                                                        <div>
+                                                                            <label style={{ display: 'block', fontSize: 11.5, marginBottom: 3 }}>SKU</label>
+                                                                            <input className="adm-input" value={v.sku || ''} onChange={(e) => updateVariant(idx, 'sku', e.target.value)} />
+                                                                        </div>
+                                                                        <div>
+                                                                            <label style={{ display: 'block', fontSize: 11.5, marginBottom: 3 }}>Regular price (৳)</label>
+                                                                            <input type="number" step="0.01" className="adm-input" value={v.regular_price || ''} onChange={(e) => updateVariant(idx, 'regular_price', e.target.value)} />
+                                                                        </div>
+                                                                        <div>
+                                                                            <label style={{ display: 'block', fontSize: 11.5, marginBottom: 3 }}>Sale price (৳)</label>
+                                                                            <input type="number" step="0.01" className="adm-input" value={v.sale_price || ''} onChange={(e) => updateVariant(idx, 'sale_price', e.target.value)} />
+                                                                        </div>
+                                                                        <div>
+                                                                            <label style={{ display: 'block', fontSize: 11.5, marginBottom: 3 }}>Stock quantity</label>
+                                                                            <input type="number" className="adm-input" value={v.stock_quantity ?? 0} onChange={(e) => updateVariant(idx, 'stock_quantity', parseInt(e.target.value, 10) || 0)} />
+                                                                        </div>
+                                                                        <div>
+                                                                            <label style={{ display: 'block', fontSize: 11.5, marginBottom: 3 }}>Stock status</label>
+                                                                            <select className="adm-select" value={v.stock_status || 'instock'} onChange={(e) => updateVariant(idx, 'stock_status', e.target.value)}>
+                                                                                <option value="instock">In stock</option>
+                                                                                <option value="outofstock">Out of stock</option>
+                                                                                <option value="onbackorder">On backorder</option>
+                                                                            </select>
+                                                                        </div>
+                                                                        <div>
+                                                                            <label style={{ display: 'block', fontSize: 11.5, marginBottom: 3 }}>Weight (grams)</label>
+                                                                            <input type="number" className="adm-input" placeholder="e.g. 500" value={v.weight_grams || ''} onChange={(e) => updateVariant(idx, 'weight_grams', e.target.value)} />
+                                                                        </div>
+                                                                        <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', gap: 4, fontSize: 12 }}>
+                                                                            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                                                                                <input type="checkbox" checked={Boolean(v.is_active)} onChange={(e) => updateVariant(idx, 'is_active', e.target.checked)} />
+                                                                                Enabled
+                                                                            </label>
+                                                                            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                                                                                <input type="checkbox" checked={v.manage_stock !== false} onChange={(e) => updateVariant(idx, 'manage_stock', e.target.checked)} />
+                                                                                Manage stock?
+                                                                            </label>
+                                                                        </div>
+                                                                    </div>
+                                                                </div>
+                                                            )}
+                                                        </div>
+                                                    );
+                                                })}
+                                            </div>
+                                        )}
                                     </div>
                                 )}
 
