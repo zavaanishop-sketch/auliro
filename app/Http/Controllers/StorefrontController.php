@@ -231,11 +231,36 @@ class StorefrontController extends Controller
             ->map(fn (Product $p) => $p->toCardArray())
             ->all();
 
+        $galleryUrls = [];
+        if ($product->featuredMedia?->url) {
+            $galleryUrls[$product->featuredMedia->url] = [
+                'url' => $product->featuredMedia->url,
+                'alt' => $product->featuredMedia->alt_text ?? $product->title,
+            ];
+        }
+        foreach ($product->gallery as $gm) {
+            if ($gm->url && ! isset($galleryUrls[$gm->url])) {
+                $galleryUrls[$gm->url] = [
+                    'url' => $gm->url,
+                    'alt' => $gm->alt_text ?? $product->title,
+                ];
+            }
+        }
+        foreach ($activeVariants as $v) {
+            if ($v->media?->url && ! isset($galleryUrls[$v->media->url])) {
+                $galleryUrls[$v->media->url] = [
+                    'url' => $v->media->url,
+                    'alt' => $v->media->alt_text ?? $product->title,
+                ];
+            }
+        }
+
         $card = $product->toCardArray();
 
         return Inertia::render('Storefront/Product', [
             'product' => [
                 ...$card,
+                'gallery' => array_values($galleryUrls),
                 'short_description' => $product->short_description,
                 'description' => $product->description,
                 'fabric' => $product->fabric,

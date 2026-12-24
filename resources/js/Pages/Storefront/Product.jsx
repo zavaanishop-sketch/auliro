@@ -1,12 +1,20 @@
 import React, { useMemo, useState } from 'react';
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
+import { ChevronDown, ChevronLeft, ChevronRight, MessageCircle, RefreshCw, ShieldCheck, Truck, Wallet } from 'lucide-react';
 import StorefrontLayout from '../../Layouts/StorefrontLayout';
 import ProductCard from '../../Components/ProductCard';
 
 export default function Product({ product, related = [] }) {
+    const { store } = usePage().props;
+    const gallery = product.gallery?.length > 0
+        ? product.gallery
+        : (product.image_url ? [{ url: product.image_url, alt: product.title }] : []);
+
     const [selectedAttrs, setSelectedAttrs] = useState({});
+    const [activeImgIdx, setActiveImgIdx] = useState(0);
     const [quantity, setQuantity] = useState(1);
     const [showSizeGuide, setShowSizeGuide] = useState(false);
+    const [openAcc, setOpenAcc] = useState('details');
 
     const isVariable = product.type === 'variable' && product.variants?.length > 0;
 
@@ -17,16 +25,32 @@ export default function Product({ product, related = [] }) {
         ) || null;
     }, [isVariable, product.variants, product.attributes, selectedAttrs]);
 
+    const handleSelectAttr = (attrSlug, termSlug) => {
+        const nextAttrs = { ...selectedAttrs, [attrSlug]: termSlug };
+        setSelectedAttrs(nextAttrs);
+
+        // Auto-switch gallery photo if the chosen variant has its own image
+        const match = product.variants.find((v) => v.attributes?.[attrSlug] === termSlug && v.image_url);
+        if (match?.image_url) {
+            const idx = gallery.findIndex((g) => g.url === match.image_url);
+            if (idx >= 0) setActiveImgIdx(idx);
+        }
+    };
+
     const displayPrice = matchedVariant ? matchedVariant.price_formatted : product.price_formatted;
     const displayRegular = matchedVariant ? matchedVariant.regular_price_formatted : product.regular_price_formatted;
     const displayOnSale = matchedVariant ? matchedVariant.on_sale : product.on_sale;
-    const displayImage = matchedVariant?.image_url || product.image_url;
-    const canBuy = isVariable ? (matchedVariant && matchedVariant.in_stock) : product.in_stock;
+    const savingsText = matchedVariant
+        ? (matchedVariant.on_sale && matchedVariant.regular_price_minor > matchedVariant.price_minor
+            ? `Save ৳${Math.round((matchedVariant.regular_price_minor - matchedVariant.price_minor) / 100).toLocaleString('en-IN')}`
+            : null)
+        : (product.savings_formatted ? `Save ${product.savings_formatted}` : null);
+
+    const activeImage = gallery[activeImgIdx]?.url || matchedVariant?.image_url || product.image_url;
+    const canBuy = isVariable ? Boolean(matchedVariant && matchedVariant.in_stock) : product.in_stock;
 
     const submitBag = (buyNow = false) => {
-        if (isVariable && !matchedVariant) {
-            return;
-        }
+        if (isVariable && !matchedVariant) return;
         router.post('/cart/add', {
             product_id: product.id,
             variant_id: matchedVariant?.id || null,
@@ -46,62 +70,138 @@ export default function Product({ product, related = [] }) {
         });
     };
 
+    const whatsappPhone = (store?.phone || '+8801700000000').replace(/[^\d]/g, '');
+    const waText = encodeURIComponent(`Assalamu Alaikum! I would like to order: ${product.title}${matchedVariant ? ` (${matchedVariant.title})` : ''} - ${displayPrice}`);
+
+    const prevImg = () => setActiveImgIdx((i) => (i - 1 + gallery.length) % gallery.length);
+    const nextImg = () => setActiveImgIdx((i) => (i + 1) % gallery.length);
+
     return (
         <StorefrontLayout>
             <Head title={`${product.title} — Auliro`} />
 
-            <div className="sf-container" style={{ paddingTop: 28, paddingBottom: 48 }}>
-                <div style={{ fontSize: 12, color: 'var(--sf-muted)', marginBottom: 18 }}>
+            <div className="sf-container" style={{ paddingTop: 28, paddingBottom: 88 }}>
+                <div style={{ fontSize: 11, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--sf-muted)', marginBottom: 20 }}>
                     <Link href="/">Home</Link> /{' '}
                     {product.categories?.[0] && (
                         <>
                             <Link href={`/collections/${product.categories[0].slug}`}>{product.categories[0].name}</Link> /{' '}
                         </>
                     )}
-                    <span>{product.title}</span>
+                    <span style={{ color: 'var(--sf-ink)' }}>{product.title}</span>
                 </div>
 
-                <div className="sf-two-col">
-                    <div style={{ background: '#EFEAE2', border: '1px solid var(--sf-hairline)', aspectRatio: '2 / 3', overflow: 'hidden' }}>
-                        {displayImage && (
-                            <img src={displayImage} alt={product.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                <div className="sf-pdp-wrap">
+                    {/* Left: Vertical Thumbnail Rail + Main Gallery */}
+                    <div className="sf-pdp-gallery">
+                        {gallery.length > 1 && (
+                            <div className="sf-pdp-thumbs" aria-label="Product gallery thumbnails">
+                                {gallery.map((img, idx) => (
+                                    <button
+                                        key={img.url}
+                                        type="button"
+                                        className={`sf-pdp-thumb ${idx === activeImgIdx ? 'active' : ''}`}
+                                        onClick={() => setActiveImgIdx(idx)}
+                                        aria-label={`View image ${idx + 1}`}
+                                    >
+                                        <img src={img.url} alt={img.alt || product.title} loading="lazy" />
+                                    </button>
+                                ))}
+                            </div>
                         )}
+
+                        <div className="sf-pdp-main-img">
+                            {activeImage && (
+                                <img src={activeImage} alt={product.title} loading="eager" />
+                            )}
+                            {displayOnSale && savingsText && (
+                                <span className="sf-badge">{savingsText}</span>
+                            )}
+                            {gallery.length > 1 && (
+                                <>
+                                    <button
+                                        type="button"
+                                        onClick={prevImg}
+                                        aria-label="Previous image"
+                                        style={{
+                                            position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)',
+                                            width: 38, height: 38, borderRadius: '50%', border: '1px solid rgba(27,23,21,0.14)',
+                                            background: 'rgba(252,251,248,0.9)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                        }}
+                                    >
+                                        <ChevronLeft size={18} />
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={nextImg}
+                                        aria-label="Next image"
+                                        style={{
+                                            position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)',
+                                            width: 38, height: 38, borderRadius: '50%', border: '1px solid rgba(27,23,21,0.14)',
+                                            background: 'rgba(252,251,248,0.9)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                        }}
+                                    >
+                                        <ChevronRight size={18} />
+                                    </button>
+                                </>
+                            )}
+                        </div>
                     </div>
 
-                    <div style={{ position: 'sticky', top: 108, alignSelf: 'start' }}>
+                    {/* Right: Luxury High-Conversion Order Panel */}
+                    <div className="sf-pdp-panel">
                         <div className="sf-eyebrow">{product.brand?.name || 'Auliro Atelier'}</div>
-                        <h1 className="sf-h1" style={{ fontSize: 'clamp(30px, 3vw, 42px)', marginBottom: 6 }}>{product.title}</h1>
-                        <div className="sf-brass-rule-left" style={{ marginTop: 12, marginBottom: 14 }} />
-                        {product.title_bn && (
-                            <div style={{ color: 'var(--sf-muted)', marginBottom: 12, fontSize: 14 }}>{product.title_bn}</div>
+                        <h1 className="sf-h1" style={{ fontSize: 'clamp(28px, 2.8vw, 38px)', marginBottom: 6 }}>{product.title}</h1>
+                        <div className="sf-brass-rule-left" style={{ marginTop: 10, marginBottom: 10 }} />
+
+                        {product.sku && (
+                            <div style={{ fontSize: 11, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--sf-muted)' }}>
+                                SKU: {matchedVariant?.sku || product.sku}
+                            </div>
                         )}
 
-                        <div className="sf-price-row" style={{ fontSize: 20, marginBottom: 16 }}>
-                            <span className="sf-price-now">{displayPrice}</span>
-                            {displayOnSale && <span className="sf-price-was" style={{ fontSize: 15 }}>{displayRegular}</span>}
-                            {product.savings_formatted && !matchedVariant && (
-                                <span className="sf-price-save">Save {product.savings_formatted}</span>
-                            )}
+                        <div className="sf-pdp-price-box">
+                            <span className="sf-pdp-price-now">{displayPrice}</span>
+                            {displayOnSale && <span className="sf-pdp-price-was">{displayRegular}</span>}
+                            {displayOnSale && savingsText && <span className="sf-pdp-save-pill">{savingsText}</span>}
+                        </div>
+
+                        <div className={`sf-pdp-stock ${!canBuy && (!isVariable || matchedVariant) ? 'out' : ''}`}>
+                            <span className="sf-pdp-stock-dot" />
+                            {isVariable && !matchedVariant
+                                ? 'Select your options to see exact stock'
+                                : matchedVariant
+                                    ? (matchedVariant.in_stock ? `In stock · Ready to dispatch (${matchedVariant.stock_quantity} available)` : 'Currently sold out')
+                                    : (product.in_stock ? 'In stock · Ready to dispatch' : 'Currently sold out')}
                         </div>
 
                         {product.short_description && (
-                            <p style={{ color: 'var(--sf-muted)', marginTop: 0, marginBottom: 20 }}>{product.short_description}</p>
+                            <p style={{ fontSize: 13.5, color: 'var(--sf-muted)', marginTop: 0, marginBottom: 20, lineHeight: 1.65 }}>
+                                {product.short_description}
+                            </p>
                         )}
 
+                        {/* Variant Selectors */}
                         {isVariable && product.attributes.map((attr) => (
                             <div key={attr.slug} style={{ marginBottom: 18 }}>
-                                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8, fontSize: 13 }}>
-                                    <strong>{attr.name}: {attr.terms.find((t) => t.slug === selectedAttrs[attr.slug])?.name || 'Select'}</strong>
-                                    {attr.slug === 'size' && product.size_guide?.length > 0 && (
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, fontSize: 11.5, letterSpacing: '0.12em', textTransform: 'uppercase' }}>
+                                    <span>
+                                        <strong>{attr.name}:</strong>{' '}
+                                        <span style={{ color: 'var(--sf-muted)' }}>
+                                            {attr.terms.find((t) => t.slug === selectedAttrs[attr.slug])?.name || 'Choose'}
+                                        </span>
+                                    </span>
+                                    {attr.slug.includes('size') && (
                                         <button
                                             type="button"
                                             onClick={() => setShowSizeGuide((v) => !v)}
-                                            style={{ background: 'none', border: 0, textDecoration: 'underline', cursor: 'pointer', color: 'var(--sf-accent)', fontSize: 12 }}
+                                            style={{ background: 'none', border: 0, borderBottom: '1px solid var(--sf-brass)', cursor: 'pointer', color: 'var(--sf-ink)', fontSize: 10.5, letterSpacing: '0.12em', textTransform: 'uppercase', padding: 0 }}
                                         >
-                                            Size Guide (inches)
+                                            Size Guide
                                         </button>
                                     )}
                                 </div>
+
                                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                                     {attr.terms.map((term) => {
                                         const selected = selectedAttrs[attr.slug] === term.slug;
@@ -111,16 +211,18 @@ export default function Product({ product, related = [] }) {
                                                 key={term.slug}
                                                 type="button"
                                                 disabled={!available && !selected}
-                                                onClick={() => setSelectedAttrs((prev) => ({ ...prev, [attr.slug]: term.slug }))}
+                                                onClick={() => handleSelectAttr(attr.slug, term.slug)}
                                                 style={{
-                                                    minWidth: 52,
-                                                    minHeight: 44,
+                                                    minWidth: 50,
+                                                    minHeight: 42,
                                                     padding: '0 14px',
-                                                    border: selected ? '2px solid var(--sf-ink)' : '1px solid var(--sf-hairline)',
-                                                    background: selected ? 'var(--sf-ink)' : 'var(--sf-surface)',
-                                                    color: selected ? '#fff' : available ? 'var(--sf-ink)' : '#A69F96',
+                                                    border: selected ? '1.5px solid var(--sf-obsidian)' : '1px solid var(--sf-hairline)',
+                                                    background: selected ? 'var(--sf-obsidian)' : 'var(--sf-bg)',
+                                                    color: selected ? '#FCF9F4' : available ? 'var(--sf-ink)' : '#B2AAA0',
                                                     textDecoration: available ? 'none' : 'line-through',
                                                     cursor: available ? 'pointer' : 'not-allowed',
+                                                    fontSize: 12,
+                                                    fontWeight: 500,
                                                     display: 'inline-flex',
                                                     alignItems: 'center',
                                                     gap: 6,
@@ -137,49 +239,41 @@ export default function Product({ product, related = [] }) {
                             </div>
                         ))}
 
-                        {showSizeGuide && product.size_guide?.length > 0 && (
-                            <div style={{ background: 'var(--sf-surface)', border: '1px solid var(--sf-hairline)', padding: 14, marginBottom: 18 }}>
-                                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-                                    <thead>
-                                        <tr style={{ borderBottom: '1px solid var(--sf-hairline)' }}>
-                                            <th style={{ textAlign: 'left', padding: 6 }}>Size</th>
-                                            <th style={{ textAlign: 'left', padding: 6 }}>Chest (in)</th>
-                                            <th style={{ textAlign: 'left', padding: 6 }}>Length (in)</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {product.size_guide.map((row) => (
-                                            <tr key={row.size} style={{ borderBottom: '1px solid var(--sf-hairline)' }}>
-                                                <td style={{ padding: 6 }}>{row.size}</td>
-                                                <td style={{ padding: 6 }}>{row.chest_in}"</td>
-                                                <td style={{ padding: 6 }}>{row.length_in}"</td>
+                        {showSizeGuide && (
+                            <div style={{ background: 'var(--sf-bg)', border: '1px solid var(--sf-hairline)', padding: 14, marginBottom: 18, fontSize: 12.5 }}>
+                                {product.size_guide?.length > 0 ? (
+                                    <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                                        <thead>
+                                            <tr style={{ borderBottom: '1px solid var(--sf-hairline)' }}>
+                                                <th style={{ textAlign: 'left', padding: 6 }}>Size</th>
+                                                <th style={{ textAlign: 'left', padding: 6 }}>Chest (in)</th>
+                                                <th style={{ textAlign: 'left', padding: 6 }}>Length (in)</th>
                                             </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
+                                        </thead>
+                                        <tbody>
+                                            {product.size_guide.map((row) => (
+                                                <tr key={row.size} style={{ borderBottom: '1px solid var(--sf-hairline)' }}>
+                                                    <td style={{ padding: 6 }}>{row.size}</td>
+                                                    <td style={{ padding: 6 }}>{row.chest_in}"</td>
+                                                    <td style={{ padding: 6 }}>{row.length_in}"</td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                ) : (
+                                    <div>Standard Bangladesh tailoring. Need exact measurements? Tap <strong>Order via WhatsApp</strong> below for stylist sizing help.</div>
+                                )}
                             </div>
                         )}
 
-                        <div style={{ fontSize: 13, marginBottom: 16, color: canBuy ? '#007017' : 'var(--sf-muted)' }}>
-                            {isVariable && !matchedVariant
-                                ? 'Please select all options to check availability.'
-                                : matchedVariant
-                                    ? (matchedVariant.in_stock ? `In stock (${matchedVariant.stock_quantity} available) · SKU: ${matchedVariant.sku}` : 'Out of stock')
-                                    : (product.in_stock ? 'In stock & ready to ship' : 'Out of stock')}
-                        </div>
-
-                        <div style={{ display: 'flex', gap: 10, marginBottom: 12 }}>
-                            <input
-                                type="number"
-                                min="1"
-                                max="20"
-                                value={quantity}
-                                onChange={(e) => setQuantity(Math.max(1, parseInt(e.target.value, 10) || 1))}
-                                className="sf-input"
-                                style={{ width: 84 }}
-                                aria-label="Quantity"
-                            />
-                            <button type="button" className="sf-btn" style={{ flex: 1 }} disabled={!canBuy} onClick={() => submitBag(false)}>
+                        {/* Quantity + Add to Bag */}
+                        <div style={{ display: 'flex', gap: 10, marginTop: 8, marginBottom: 10 }}>
+                            <div className="sf-pdp-qty" aria-label="Quantity selector">
+                                <button type="button" onClick={() => setQuantity((q) => Math.max(1, q - 1))} aria-label="Decrease quantity">−</button>
+                                <span>{quantity}</span>
+                                <button type="button" onClick={() => setQuantity((q) => Math.min(20, q + 1))} aria-label="Increase quantity">+</button>
+                            </div>
+                            <button type="button" className="sf-btn" style={{ flex: 1, minHeight: 48 }} disabled={!canBuy} onClick={() => submitBag(false)}>
                                 Add to Bag
                             </button>
                         </div>
@@ -187,33 +281,69 @@ export default function Product({ product, related = [] }) {
                         <button
                             type="button"
                             className="sf-btn sf-btn-accent"
-                            style={{ width: '100%', marginBottom: 24 }}
+                            style={{ width: '100%', minHeight: 48 }}
                             disabled={!canBuy}
                             onClick={() => submitBag(true)}
                         >
-                            Buy Now (Express Checkout)
+                            Order Now · Cash on Delivery
                         </button>
 
-                        <div style={{ borderTop: '1px solid var(--sf-hairline)', paddingTop: 16, fontSize: 13, display: 'flex', flexDirection: 'column', gap: 8 }}>
-                            <div><strong>Delivery estimate:</strong> Dhaka City 1–2 days (৳80) · Suburbs 2–3 days (৳110) · Outside Dhaka 3–5 days (৳140)</div>
-                            {product.fabric && <div><strong>Fabric:</strong> {product.fabric}</div>}
-                            {product.fit && <div><strong>Fit:</strong> {product.fit}</div>}
-                            {product.care && <div><strong>Care:</strong> {product.care}</div>}
-                            <div><strong>Exchange:</strong> 7-day easy size exchange for unworn items.</div>
+                        <a href={`https://wa.me/${whatsappPhone}?text=${waText}`} target="_blank" rel="noreferrer" className="sf-pdp-whatsapp">
+                            <MessageCircle size={16} />
+                            Order / Ask via WhatsApp
+                        </a>
+
+                        {/* Trust & Delivery Strip */}
+                        <div className="sf-pdp-trust">
+                            <div className="sf-pdp-trust-item"><Truck size={16} /><span>Dhaka 1–2 Days (৳80)</span></div>
+                            <div className="sf-pdp-trust-item"><Wallet size={16} /><span>Cash on Delivery</span></div>
+                            <div className="sf-pdp-trust-item"><RefreshCw size={16} /><span>7-Day Size Exchange</span></div>
+                            <div className="sf-pdp-trust-item"><ShieldCheck size={16} /><span>Quality Inspected</span></div>
                         </div>
 
-                        {product.description && (
-                            <div style={{ borderTop: '1px solid var(--sf-hairline)', marginTop: 20, paddingTop: 16, fontSize: 14, color: 'var(--sf-muted)' }}>
-                                <p style={{ margin: 0 }}>{product.description}</p>
+                        {/* Accordions */}
+                        <div className="sf-pdp-accordion">
+                            <div className="sf-pdp-acc-item">
+                                <button type="button" className="sf-pdp-acc-btn" onClick={() => setOpenAcc(openAcc === 'details' ? '' : 'details')}>
+                                    <span>Details & Fabric</span>
+                                    <ChevronDown size={15} style={{ transform: openAcc === 'details' ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }} />
+                                </button>
+                                {openAcc === 'details' && (
+                                    <div className="sf-pdp-acc-body">
+                                        {product.description || 'Crafted in small batches by Auliro Studio with breathable, comfortable fabrics suited for Bangladesh weather.'}
+                                        {product.fabric && <div style={{ marginTop: 8 }}><strong>Fabric:</strong> {product.fabric}</div>}
+                                        {product.fit && <div><strong>Fit:</strong> {product.fit}</div>}
+                                        {product.care && <div><strong>Care:</strong> {product.care}</div>}
+                                    </div>
+                                )}
                             </div>
-                        )}
+                            <div className="sf-pdp-acc-item">
+                                <button type="button" className="sf-pdp-acc-btn" onClick={() => setOpenAcc(openAcc === 'delivery' ? '' : 'delivery')}>
+                                    <span>Delivery & Exchange</span>
+                                    <ChevronDown size={15} style={{ transform: openAcc === 'delivery' ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }} />
+                                </button>
+                                {openAcc === 'delivery' && (
+                                    <div className="sf-pdp-acc-body">
+                                        <div><strong>Dhaka City:</strong> ৳80 (1–2 working days)</div>
+                                        <div><strong>Dhaka Suburbs:</strong> ৳110 (2–3 working days)</div>
+                                        <div><strong>Outside Dhaka:</strong> ৳140 (3–5 working days)</div>
+                                        <div style={{ marginTop: 6 }}>Unworn items with original tags qualify for easy size exchange within 7 days of delivery.</div>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
                     </div>
                 </div>
 
+                {/* Related Products */}
                 {related.length > 0 && (
-                    <section className="sf-section" style={{ marginTop: 32 }}>
+                    <section className="sf-section" style={{ paddingBottom: 0 }}>
                         <div className="sf-section-head">
-                            <h2 className="sf-h2">You May Also Like</h2>
+                            <div>
+                                <div className="sf-eyebrow">Complete the Look</div>
+                                <h2 className="sf-h2">You May Also <em>Like</em></h2>
+                            </div>
+                            <Link href="/shop" className="sf-view-all">Shop All</Link>
                         </div>
                         <div className="sf-grid">
                             {related.map((p) => (
@@ -222,6 +352,25 @@ export default function Product({ product, related = [] }) {
                         </div>
                     </section>
                 )}
+            </div>
+
+            {/* Mobile Sticky Buy Bar */}
+            <div className="sf-pdp-sticky-mobile">
+                <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: 11, color: 'var(--sf-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {product.title}
+                    </div>
+                    <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--sf-obsidian)' }}>{displayPrice}</div>
+                </div>
+                <button
+                    type="button"
+                    className="sf-btn sf-btn-accent"
+                    style={{ minHeight: 42, padding: '0 20px' }}
+                    disabled={!canBuy}
+                    onClick={() => submitBag(true)}
+                >
+                    Order Now
+                </button>
             </div>
         </StorefrontLayout>
     );
