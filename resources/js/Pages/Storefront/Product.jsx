@@ -295,6 +295,18 @@ export default function Product({ product, related = [] }) {
     const [quantity, setQuantity] = useState(1);
     const [showSizeGuide, setShowSizeGuide] = useState(false);
     const [activeTab, setActiveTab] = useState('description');
+    const [lens, setLens] = useState({ visible: false, x: 0, y: 0, xPct: 50, yPct: 50, width: 0, height: 0 });
+    const LENS_SIZE = 210;
+    const ZOOM = 2.2;
+
+    const handleLensMove = (e) => {
+        const rect = e.currentTarget.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+        const xPct = Math.max(0, Math.min(100, (x / rect.width) * 100));
+        const yPct = Math.max(0, Math.min(100, (y / rect.height) * 100));
+        setLens({ visible: true, x, y, xPct, yPct, width: rect.width, height: rect.height });
+    };
 
     const isVariable = product.type === 'variable' && product.variants?.length > 0;
 
@@ -427,12 +439,16 @@ export default function Product({ product, related = [] }) {
                             )}
 
                             <div
+                                onMouseEnter={handleLensMove}
+                                onMouseMove={handleLensMove}
+                                onMouseLeave={() => setLens((prev) => ({ ...prev, visible: false }))}
                                 style={{
                                     position: 'relative',
                                     flex: 1,
                                     aspectRatio: '4 / 5',
                                     background: '#F3F4F6',
                                     overflow: 'hidden',
+                                    cursor: activeImage ? 'crosshair' : 'default',
                                 }}
                             >
                                 {activeImage && (
@@ -441,6 +457,28 @@ export default function Product({ product, related = [] }) {
                                         alt={product.title}
                                         loading="eager"
                                         style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'top center', display: 'block' }}
+                                    />
+                                )}
+                                {lens.visible && activeImage && lens.width > 0 && (
+                                    <div
+                                        aria-hidden="true"
+                                        style={{
+                                            position: 'absolute',
+                                            left: lens.x - LENS_SIZE / 2,
+                                            top: lens.y - LENS_SIZE / 2,
+                                            width: LENS_SIZE,
+                                            height: LENS_SIZE,
+                                            borderRadius: '50%',
+                                            border: '2px solid #4B5563',
+                                            boxShadow: '0 10px 28px rgba(0, 0, 0, 0.22)',
+                                            backgroundColor: '#FFFFFF',
+                                            backgroundImage: `url("${activeImage}")`,
+                                            backgroundRepeat: 'no-repeat',
+                                            backgroundSize: `${lens.width * ZOOM}px ${lens.height * ZOOM}px`,
+                                            backgroundPosition: `${-(lens.x * ZOOM - LENS_SIZE / 2)}px ${-(lens.y * ZOOM - LENS_SIZE / 2)}px`,
+                                            pointerEvents: 'none',
+                                            zIndex: 4,
+                                        }}
                                     />
                                 )}
                                 {displayOnSale && savingsText && (
@@ -455,6 +493,7 @@ export default function Product({ product, related = [] }) {
                                         letterSpacing: '0.08em',
                                         textTransform: 'uppercase',
                                         padding: '4px 10px',
+                                        zIndex: 5,
                                     }}>
                                         {savingsText}
                                     </span>
@@ -464,6 +503,7 @@ export default function Product({ product, related = [] }) {
                                         <button
                                             type="button"
                                             onClick={prevImg}
+                                            onMouseEnter={(e) => { e.stopPropagation(); setLens((prev) => ({ ...prev, visible: false })); }}
                                             aria-label="Previous photo"
                                             style={{
                                                 position: 'absolute',
@@ -480,6 +520,7 @@ export default function Product({ product, related = [] }) {
                                                 alignItems: 'center',
                                                 justifyContent: 'center',
                                                 cursor: 'pointer',
+                                                zIndex: 5,
                                             }}
                                         >
                                             <ChevronLeft size={16} />
@@ -487,6 +528,7 @@ export default function Product({ product, related = [] }) {
                                         <button
                                             type="button"
                                             onClick={nextImg}
+                                            onMouseEnter={(e) => { e.stopPropagation(); setLens((prev) => ({ ...prev, visible: false })); }}
                                             aria-label="Next photo"
                                             style={{
                                                 position: 'absolute',
@@ -503,6 +545,7 @@ export default function Product({ product, related = [] }) {
                                                 alignItems: 'center',
                                                 justifyContent: 'center',
                                                 cursor: 'pointer',
+                                                zIndex: 5,
                                             }}
                                         >
                                             <ChevronRight size={16} />
