@@ -188,9 +188,10 @@ export default function Product({ product, related = [] }) {
                         </div>
 
                         {product.short_description && (
-                            <p style={{ fontSize: 13.5, color: 'var(--sf-muted)', marginTop: 0, marginBottom: 20, lineHeight: 1.65 }}>
-                                {product.short_description}
-                            </p>
+                            <div
+                                style={{ fontSize: 13.5, color: 'var(--sf-muted)', marginTop: 0, marginBottom: 20, lineHeight: 1.65 }}
+                                dangerouslySetInnerHTML={{ __html: product.short_description }}
+                            />
                         )}
 
                         {/* Variant Selectors */}
@@ -322,7 +323,11 @@ export default function Product({ product, related = [] }) {
                                 </button>
                                 {openAcc === 'details' && (
                                     <div className="sf-pdp-acc-body">
-                                        {product.description || 'Crafted in small batches by Auliro Studio with breathable, comfortable fabrics suited for Bangladesh weather.'}
+                                        {product.description ? (
+                                            <div dangerouslySetInnerHTML={{ __html: product.description }} />
+                                        ) : (
+                                            'Crafted in small batches by Auliro Studio with breathable, comfortable fabrics suited for Bangladesh weather.'
+                                        )}
                                         {product.fabric && <div style={{ marginTop: 8 }}><strong>Fabric:</strong> {product.fabric}</div>}
                                         {product.fit && <div><strong>Fit:</strong> {product.fit}</div>}
                                         {product.care && <div><strong>Care:</strong> {product.care}</div>}

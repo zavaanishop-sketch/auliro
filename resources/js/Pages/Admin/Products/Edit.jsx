@@ -5,6 +5,7 @@ import {
     Settings, SlidersHorizontal, Trash2, Truck, X,
 } from 'lucide-react';
 import AdminLayout from '../../../Layouts/AdminLayout';
+import RichTextEditor from '../../../Components/RichTextEditor';
 
 const TABS = [
     { id: 'general', label: 'General', icon: Settings },
@@ -312,21 +313,18 @@ export default function ProductEdit({ product, categories = [], brands = [], att
                         </div>
                     </div>
 
-                    {/* Product Description */}
+                    {/* Product Description (WordPress Visual / Code Editor) */}
                     <div className="adm-panel" style={{ marginBottom: 0 }}>
                         <div className="adm-panel-head">
                             <span>Product description</span>
-                            <button type="button" className="adm-btn adm-btn-secondary" style={{ padding: '3px 8px', fontSize: 11 }} onClick={() => setMediaModal('gallery')}>
-                                <ImageIcon size={12} /> Add Media
-                            </button>
                         </div>
-                        <div className="adm-panel-body">
-                            <textarea
-                                className="adm-textarea"
-                                rows="6"
-                                placeholder="Write full product description, craftsmanship details, sizing notes..."
+                        <div className="adm-panel-body" style={{ padding: 0 }}>
+                            <RichTextEditor
                                 value={form.data.description}
-                                onChange={(e) => form.setData('description', e.target.value)}
+                                onChange={(html) => form.setData('description', html)}
+                                onInsertMedia={() => setMediaModal('gallery')}
+                                minHeight={240}
+                                placeholder="Write full product description, craftsmanship details, sizing notes..."
                             />
                         </div>
                     </div>
@@ -833,13 +831,12 @@ export default function ProductEdit({ product, categories = [], brands = [], att
                     {/* Product short description */}
                     <div className="adm-panel" style={{ marginBottom: 0 }}>
                         <div className="adm-panel-head">Product short description</div>
-                        <div className="adm-panel-body">
-                            <textarea
-                                className="adm-textarea"
-                                rows="3"
-                                placeholder="Concise summary shown next to the product price..."
+                        <div className="adm-panel-body" style={{ padding: 0 }}>
+                            <RichTextEditor
                                 value={form.data.short_description}
-                                onChange={(e) => form.setData('short_description', e.target.value)}
+                                onChange={(html) => form.setData('short_description', html)}
+                                minHeight={120}
+                                placeholder="Concise summary shown next to the product price..."
                             />
                         </div>
                     </div>
