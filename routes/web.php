@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
+use App\Http\Controllers\Admin\MediaController as AdminMediaController;
 use App\Http\Controllers\Admin\OrderController as AdminOrderController;
 use App\Http\Controllers\Admin\ProductController as AdminProductController;
 use App\Http\Controllers\Admin\StoreAdminController;
@@ -81,6 +82,13 @@ Route::middleware(['auth', 'permission:admin.access'])->prefix('admin')->name('a
     Route::middleware('permission:orders.refund')->group(function (): void {
         Route::post('/orders/{order}/refund', [AdminOrderController::class, 'refund'])->name('orders.refund');
     });
+
+    // Media Library (WordPress-style)
+    Route::get('/media', [AdminMediaController::class, 'index'])->name('media.index');
+    Route::get('/media/create', [AdminMediaController::class, 'create'])->name('media.create');
+    Route::post('/media', [AdminMediaController::class, 'store'])->name('media.store');
+    Route::patch('/media/{media}', [AdminMediaController::class, 'update'])->name('media.update');
+    Route::delete('/media/{media}', [AdminMediaController::class, 'destroy'])->name('media.destroy');
 
     // Operations, Marketing, Appearance, Analytics & Settings
     Route::get('/inventory', [StoreAdminController::class, 'inventory'])

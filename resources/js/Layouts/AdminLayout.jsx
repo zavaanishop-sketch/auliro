@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, router, usePage } from '@inertiajs/react';
 import {
-    BarChart3, ExternalLink, Home, LayoutDashboard, LogOut, Menu, Package,
+    BarChart3, ExternalLink, Home, Image, LayoutDashboard, LogOut, Menu, Package,
     Settings, ShoppingCart, Tag, Users, Warehouse,
 } from 'lucide-react';
 
@@ -9,6 +9,15 @@ const navItems = [
     { label: 'Dashboard', href: '/admin', icon: LayoutDashboard, exact: true },
     { label: 'Orders', href: '/admin/orders', icon: ShoppingCart },
     { label: 'Products', href: '/admin/products', icon: Package },
+    {
+        label: 'Media',
+        href: '/admin/media',
+        icon: Image,
+        children: [
+            { label: 'Library', href: '/admin/media', exact: true },
+            { label: 'Add Media File', href: '/admin/media/create', exact: true },
+        ],
+    },
     { label: 'Inventory', href: '/admin/inventory', icon: Warehouse },
     { label: 'Coupons', href: '/admin/coupons', icon: Tag },
     { label: 'Customers', href: '/admin/customers', icon: Users },
@@ -23,9 +32,11 @@ export default function AdminLayout({ title, children }) {
     const [sidebarOpen, setSidebarOpen] = useState(false);
 
     const isActive = (item) => {
-        if (item.exact) return url === '/admin';
+        if (item.exact) return url.split('?')[0] === item.href;
         return url.startsWith(item.href);
     };
+
+    const [expandedMenu, setExpandedMenu] = useState(null);
 
     return (
         <div className="adm-shell">
@@ -63,16 +74,40 @@ export default function AdminLayout({ title, children }) {
                 <aside className={`adm-sidebar ${sidebarOpen ? 'open' : ''}`}>
                     {navItems.map((item) => {
                         const Icon = item.icon;
+                        const active = isActive(item);
+                        const hasChildren = Boolean(item.children?.length);
+                        const showChildren = hasChildren && (active || expandedMenu === item.label);
                         return (
-                            <Link
-                                key={item.href}
-                                href={item.href}
-                                className={`adm-nav-item ${isActive(item) ? 'active' : ''}`}
-                                onClick={() => setSidebarOpen(false)}
-                            >
-                                <Icon size={16} />
-                                <span>{item.label}</span>
-                            </Link>
+                            <div key={item.href}>
+                                <Link
+                                    href={item.href}
+                                    className={`adm-nav-item ${active ? 'active' : ''}`}
+                                    onClick={() => {
+                                        if (hasChildren) {
+                                            setExpandedMenu(showChildren ? null : item.label);
+                                        } else {
+                                            setSidebarOpen(false);
+                                        }
+                                    }}
+                                >
+                                    <Icon size={16} />
+                                    <span>{item.label}</span>
+                                </Link>
+                                {showChildren && (
+                                    <div className="adm-submenu">
+                                        {item.children.map((sub) => (
+                                            <Link
+                                                key={sub.href}
+                                                href={sub.href}
+                                                className={`adm-submenu-item ${url.split('?')[0] === sub.href ? 'active' : ''}`}
+                                                onClick={() => setSidebarOpen(false)}
+                                            >
+                                                {sub.label}
+                                            </Link>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
                         );
                     })}
                 </aside>

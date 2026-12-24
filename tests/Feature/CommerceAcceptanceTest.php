@@ -222,4 +222,14 @@ class CommerceAcceptanceTest extends TestCase
         // Original cart item is still intact
         $this->assertSame(1, $this->get('/cart')->assertOk()->viewData('page')['props']['cart']['item_count']);
     }
+
+    public function test_media_library_accessible_to_admin_and_blocked_for_order_agent(): void
+    {
+        $admin = User::query()->where('email', 'admin@auliro.local')->firstOrFail();
+        $agent = User::query()->where('email', 'agent@auliro.local')->firstOrFail();
+
+        $this->actingAs($admin)->get('/admin/media')->assertOk();
+        $this->actingAs($admin)->get('/admin/media/create')->assertOk();
+        $this->actingAs($agent)->get('/admin/media')->assertForbidden();
+    }
 }
