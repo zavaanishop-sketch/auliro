@@ -166,8 +166,8 @@ export default function RichTextEditor({ value = '', onChange, onInsertMedia, mi
                         fontFamily: 'Consolas, Monaco, "Courier New", monospace',
                         fontSize: 13,
                         lineHeight: 1.6,
-                        background: '#1D2327',
-                        color: '#F0F0F1',
+                        background: '#FFFFFF',
+                        color: '#1D2327',
                         resize: 'vertical',
                     }}
                 />
