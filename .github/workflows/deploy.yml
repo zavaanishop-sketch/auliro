@@ -61,6 +61,16 @@ jobs:
           name: public-build
           path: public/build
 
+      - name: Upload built Vite assets to Hostinger
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.DEPLOY_SSH_HOST }}
+          port: ${{ secrets.DEPLOY_SSH_PORT || 22 }}
+          username: ${{ secrets.DEPLOY_SSH_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          source: "public/build"
+          target: ${{ secrets.DEPLOY_APP_PATH }}
+
       - name: Deploy over SSH
         uses: appleboy/ssh-action@v1.2.0
         with:
@@ -73,11 +83,10 @@ jobs:
             cd "${{ secrets.DEPLOY_APP_PATH }}"
             git fetch origin main
             git reset --hard origin/main
-            composer install --no-dev --optimize-autoloader --no-interaction
-            if [ -f package.json ] && command -v npm >/dev/null 2>&1; then
-              npm ci && npm run build
-            fi
+            composer install --no-dev --optimize-autoloader --no-interaction --no-scripts
+            php artisan package:discover --ansi
             php artisan migrate --force
             php artisan config:cache
             php artisan route:cache
             php artisan view:cache
+            echo "AUTO_DEPLOY_SUCCESS"
