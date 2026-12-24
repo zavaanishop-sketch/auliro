@@ -76,6 +76,9 @@ Route::middleware(['auth', 'permission:admin.access'])->prefix('admin')->name('a
         Route::delete('/products/attributes/{attribute}', [AdminAttributeController::class, 'destroy'])->name('products.attributes.destroy');
         Route::post('/products/attributes/{attribute}/terms', [AdminAttributeController::class, 'storeTerm'])->name('products.attributes.terms.store');
         Route::delete('/products/attributes/{attribute}/terms/{term}', [AdminAttributeController::class, 'destroyTerm'])->name('products.attributes.terms.destroy');
+        Route::post('/products/bulk', [AdminProductController::class, 'bulk'])->name('products.bulk');
+        Route::post('/products/{product}/duplicate', [AdminProductController::class, 'duplicate'])->name('products.duplicate');
+        Route::post('/products/{id}/restore', [AdminProductController::class, 'restore'])->name('products.restore');
         Route::get('/products/create', [AdminProductController::class, 'create'])->name('products.create');
         Route::post('/products', [AdminProductController::class, 'store'])->name('products.store');
         Route::get('/products/{product}/edit', [AdminProductController::class, 'edit'])->name('products.edit');

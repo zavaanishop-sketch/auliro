@@ -21,11 +21,22 @@ class ProductController extends Controller
 {
     public function index(Request $request): Response
     {
-        $query = Product::query()
-            ->with(['featuredMedia', 'categories:id,name', 'variants:id,product_id,stock_quantity,manage_stock']);
+        $status = (string) $request->query('status', '');
+        $query = $status === 'trash'
+            ? Product::onlyTrashed()->with(['featuredMedia', 'categories:id,name', 'variants:id,product_id,stock_quantity,manage_stock'])
+            : Product::query()->with(['featuredMedia', 'categories:id,name', 'variants:id,product_id,stock_quantity,manage_stock']);
 
-        if ($status = $request->query('status')) {
+        if ($status && $status !== 'trash') {
             $query->where('status', $status);
+        }
+        if ($categoryId = $request->query('category_id')) {
+            $query->whereHas('categories', fn ($q) => $q->where('categories.id', (int) $categoryId));
+        }
+        if ($type = $request->query('type')) {
+            $query->where('type', $type);
+        }
+        if ($stock = $request->query('stock')) {
+            $query->where('stock_status', $stock);
         }
         if ($search = trim((string) $request->query('q', ''))) {
             $query->where(function ($q) use ($search) {
@@ -41,6 +52,8 @@ class ProductController extends Controller
             'sku' => $p->sku,
             'type' => $p->type,
             'status' => $p->status,
+            'is_trashed' => $p->trashed(),
+            'is_featured' => (bool) $p->is_featured,
             'stock_status' => $p->stock_status,
             'price_formatted' => Money::format((int) ($p->sale_price_minor ?? $p->regular_price_minor)),
             'regular_price_formatted' => Money::format((int) $p->regular_price_minor),
@@ -52,16 +65,64 @@ class ProductController extends Controller
 
         return Inertia::render('Admin/Products/Index', [
             'products' => $products,
+            'categories' => Category::query()->orderBy('name')->get(['id', 'name']),
             'filters' => [
-                'status' => (string) $request->query('status', ''),
+                'status' => $status,
                 'q' => (string) $request->query('q', ''),
+                'category_id' => (string) $request->query('category_id', ''),
+                'type' => (string) $request->query('type', ''),
+                'stock' => (string) $request->query('stock', ''),
             ],
             'counts' => [
                 'all' => Product::query()->count(),
                 'published' => Product::query()->where('status', 'published')->count(),
                 'draft' => Product::query()->where('status', 'draft')->count(),
+                'trash' => Product::onlyTrashed()->count(),
             ],
         ]);
+    }
+
+    public function bulk(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'action' => ['required', 'in:publish,draft,trash,restore,force_delete'],
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer'],
+        ]);
+
+        $ids = $data['ids'];
+        $count = count($ids);
+
+        match ($data['action']) {
+            'publish' => Product::query()->whereIn('id', $ids)->update(['status' => 'published', 'published_at' => now()]),
+            'draft' => Product::query()->whereIn('id', $ids)->update(['status' => 'draft']),
+            'trash' => Product::query()->whereIn('id', $ids)->delete(),
+            'restore' => Product::onlyTrashed()->whereIn('id', $ids)->restore(),
+            'force_delete' => Product::onlyTrashed()->whereIn('id', $ids)->forceDelete(),
+        };
+
+        return back()->with('success', "Bulk action applied to {$count} product(s).");
+    }
+
+    public function duplicate(Product $product): RedirectResponse
+    {
+        $copy = $product->replicate();
+        $copy->title = $product->title.' (Copy)';
+        $copy->slug = $product->slug.'-copy-'.Str::lower(Str::random(4));
+        $copy->sku = ($product->sku ?: 'AUL').'-C'.strtoupper(Str::random(3));
+        $copy->status = 'draft';
+        $copy->published_at = null;
+        $copy->save();
+        $copy->categories()->sync($product->categories()->pluck('categories.id'));
+
+        return redirect()->route('admin.products.edit', $copy->id)->with('success', 'Product duplicated as draft.');
+    }
+
+    public function restore(int $id): RedirectResponse
+    {
+        Product::onlyTrashed()->findOrFail($id)->restore();
+
+        return back()->with('success', 'Product restored from Trash.');
     }
 
     private function editorProps(?Product $product = null): array
