@@ -2,13 +2,32 @@ import React, { useState } from 'react';
 import { Link, router, usePage } from '@inertiajs/react';
 import {
     BarChart3, ExternalLink, FileText, Image, LayoutDashboard, LogOut, Menu, Package,
-    Settings, ShoppingCart, Tag, Users, Warehouse,
+    Settings, ShoppingBag, ShoppingCart, Tag, Users, Warehouse,
 } from 'lucide-react';
 
 const navItems = [
     { label: 'Dashboard', href: '/admin', icon: LayoutDashboard, exact: true },
     { label: 'Orders', href: '/admin/orders', icon: ShoppingCart },
-    { label: 'Products', href: '/admin/products', icon: Package },
+    {
+        label: 'Products',
+        href: '/admin/products',
+        icon: Package,
+        children: [
+            { label: 'All Products', href: '/admin/products', exact: true },
+            { label: 'Add New', href: '/admin/products/create', exact: true },
+            { label: 'Categories', href: '/admin/products/categories', exact: true },
+        ],
+    },
+    {
+        label: 'eCommerce',
+        href: '/admin/ecommerce/shipping',
+        icon: ShoppingBag,
+        matchPrefix: '/admin/ecommerce',
+        children: [
+            { label: 'Shipping', href: '/admin/ecommerce/shipping', exact: true },
+            { label: 'Free Shipping', href: '/admin/ecommerce/free-shipping', exact: true },
+        ],
+    },
     {
         label: 'Media',
         href: '/admin/media',
@@ -41,6 +60,7 @@ export default function AdminLayout({ title, children }) {
 
     const isActive = (item) => {
         if (item.exact) return url.split('?')[0] === item.href;
+        if (item.matchPrefix) return url.startsWith(item.matchPrefix);
         return url.startsWith(item.href);
     };
 

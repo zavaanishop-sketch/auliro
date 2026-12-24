@@ -1,11 +1,13 @@
 <?php
 
 use App\Http\Controllers\AccountController;
+use App\Http\Controllers\Admin\CategoryController as AdminCategoryController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\MediaController as AdminMediaController;
 use App\Http\Controllers\Admin\OrderController as AdminOrderController;
 use App\Http\Controllers\Admin\PageController as AdminPageController;
 use App\Http\Controllers\Admin\ProductController as AdminProductController;
+use App\Http\Controllers\Admin\ShippingController as AdminShippingController;
 use App\Http\Controllers\Admin\StoreAdminController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CartController;
@@ -17,6 +19,7 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', [StorefrontController::class, 'home'])->name('home');
 Route::get('/shop', [StorefrontController::class, 'collection'])->name('collection.all');
 Route::get('/collections/{slug}', [StorefrontController::class, 'collection'])->name('collection.show');
+Route::get('/product-category/{slug}', [StorefrontController::class, 'collection'])->name('product-category.show');
 Route::get('/search', [StorefrontController::class, 'collection'])->name('search');
 Route::get('/search/suggestions', [StorefrontController::class, 'searchSuggestions'])->name('search.suggestions');
 Route::get('/products/{slug}', [StorefrontController::class, 'product'])->name('product.show');
@@ -63,11 +66,26 @@ Route::middleware(['auth', 'permission:admin.access'])->prefix('admin')->name('a
         Route::get('/products', [AdminProductController::class, 'index'])->name('products.index');
     });
     Route::middleware('permission:products.manage')->group(function (): void {
+        Route::get('/products/categories', [AdminCategoryController::class, 'index'])->name('products.categories.index');
+        Route::post('/products/categories', [AdminCategoryController::class, 'store'])->name('products.categories.store');
+        Route::put('/products/categories/{category}', [AdminCategoryController::class, 'update'])->name('products.categories.update');
+        Route::delete('/products/categories/{category}', [AdminCategoryController::class, 'destroy'])->name('products.categories.destroy');
         Route::get('/products/create', [AdminProductController::class, 'create'])->name('products.create');
         Route::post('/products', [AdminProductController::class, 'store'])->name('products.store');
         Route::get('/products/{product}/edit', [AdminProductController::class, 'edit'])->name('products.edit');
         Route::put('/products/{product}', [AdminProductController::class, 'update'])->name('products.update');
         Route::delete('/products/{product}', [AdminProductController::class, 'destroy'])->name('products.destroy');
+    });
+
+    // eCommerce (Shipping Zones, Per-KG, Free Shipping Rules)
+    Route::middleware('permission:settings.manage')->prefix('ecommerce')->name('ecommerce.')->group(function (): void {
+        Route::get('/shipping', [AdminShippingController::class, 'index'])->name('shipping.index');
+        Route::post('/shipping/zones', [AdminShippingController::class, 'storeZone'])->name('shipping.zones.store');
+        Route::put('/shipping/methods/{method}', [AdminShippingController::class, 'updateMethod'])->name('shipping.methods.update');
+        Route::delete('/shipping/zones/{zone}', [AdminShippingController::class, 'destroyZone'])->name('shipping.zones.destroy');
+        Route::get('/free-shipping', [AdminShippingController::class, 'freeShipping'])->name('free-shipping.index');
+        Route::post('/free-shipping', [AdminShippingController::class, 'storeFreeShipping'])->name('free-shipping.store');
+        Route::delete('/free-shipping/{rule}', [AdminShippingController::class, 'destroyFreeShipping'])->name('free-shipping.destroy');
     });
 
     // Orders

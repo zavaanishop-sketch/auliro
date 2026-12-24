@@ -242,4 +242,24 @@ class CommerceAcceptanceTest extends TestCase
         $this->actingAs($admin)->get('/admin/pages/create')->assertOk();
         $this->actingAs($agent)->get('/admin/pages')->assertForbidden();
     }
+
+    public function test_categories_shipping_and_free_shipping_routes_and_logic(): void
+    {
+        $admin = User::query()->where('email', 'admin@auliro.local')->firstOrFail();
+
+        $this->actingAs($admin)->get('/admin/products/categories')->assertOk();
+        $this->actingAs($admin)->get('/admin/ecommerce/shipping')->assertOk();
+        $this->actingAs($admin)->get('/admin/ecommerce/free-shipping')->assertOk();
+
+        // /product-category/{slug} works on storefront
+        $this->get('/product-category/kidswear')->assertOk();
+
+        // Create category with parent=null
+        $this->actingAs($admin)->post('/admin/products/categories', [
+            'name' => 'Eid Special',
+            'slug' => 'eid-special',
+            'description' => 'Festive edit',
+        ])->assertRedirect();
+        $this->get('/product-category/eid-special')->assertOk();
+    }
 }

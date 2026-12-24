@@ -13,6 +13,8 @@ class ShippingMethod extends Model
         'title',
         'title_bn',
         'cost_minor',
+        'per_kg_minor',
+        'base_weight_grams',
         'free_shipping_min_minor',
         'cod_enabled',
         'estimated_days_min',

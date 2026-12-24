@@ -6,6 +6,7 @@ use App\Models\Cart;
 use App\Models\CartItem;
 use App\Models\Coupon;
 use App\Models\CouponRedemption;
+use App\Models\FreeShippingRule;
 use App\Models\ShippingMethod;
 use App\Models\ShippingZone;
 use App\Models\TaxRate;
@@ -38,6 +39,7 @@ class PricingService
         $lines = [];
         $subtotalMinor = 0;
         $hasPhysical = false;
+        $totalWeightGrams = 0;
 
         foreach ($cart->items as $item) {
             if (! $item->product) {
@@ -54,6 +56,8 @@ class PricingService
 
             if (! $item->product->is_virtual) {
                 $hasPhysical = true;
+                $unitWeight = (int) ($item->variant?->weight_grams ?? $item->product->weight_grams ?? 500);
+                $totalWeightGrams += max(100, $unitWeight) * $item->quantity;
             }
 
             $lines[] = [
@@ -143,6 +147,26 @@ class PricingService
             }
         }
 
+        // Free shipping product/category rules check
+        $freeShippingByRule = false;
+        if ($hasPhysical && ! empty($lines)) {
+            $freeProductIds = FreeShippingRule::query()->where('is_active', true)->where('scope', 'product')->pluck('target_id')->map(fn ($id) => (int) $id)->all();
+            $freeCategoryIds = FreeShippingRule::query()->where('is_active', true)->where('scope', 'category')->pluck('target_id')->map(fn ($id) => (int) $id)->all();
+
+            if (! empty($freeProductIds) || ! empty($freeCategoryIds)) {
+                $allEligible = true;
+                foreach ($lines as $line) {
+                    $matchesProduct = in_array((int) $line['product_id'], $freeProductIds, true);
+                    $matchesCategory = ! empty(array_intersect(array_map('intval', $line['category_ids']), $freeCategoryIds));
+                    if (! $matchesProduct && ! $matchesCategory) {
+                        $allEligible = false;
+                        break;
+                    }
+                }
+                $freeShippingByRule = $allEligible;
+            }
+        }
+
         // Shipping resolution
         $shippingZone = $this->resolveZone($district);
         $shippingMethod = $shippingZone ? $this->resolveDefaultMethod($shippingZone) : null;
@@ -155,8 +179,19 @@ class PricingService
             $freeShippingThreshold = $shippingMethod->free_shipping_min_minor;
             $netMerchandise = max(0, $subtotalMinor - $discountMinor);
             $qualifiesFree = $freeShippingByCoupon
+                || $freeShippingByRule
                 || ($freeShippingThreshold !== null && $netMerchandise >= $freeShippingThreshold);
-            $shippingMinor = $qualifiesFree ? 0 : (int) $shippingMethod->cost_minor;
+
+            if ($qualifiesFree) {
+                $shippingMinor = 0;
+            } elseif ($shippingMethod->type === 'per_kg') {
+                $kg = max(1, (int) ceil($totalWeightGrams / 1000));
+                $baseKg = max(1, (int) ceil(($shippingMethod->base_weight_grams ?: 1000) / 1000));
+                $extraKg = max(0, $kg - $baseKg);
+                $shippingMinor = (int) $shippingMethod->cost_minor + ($extraKg * (int) $shippingMethod->per_kg_minor);
+            } else {
+                $shippingMinor = (int) $shippingMethod->cost_minor;
+            }
         } elseif (! $hasPhysical) {
             $shippingMethodTitle = 'Digital Delivery (No shipping)';
             $shippingMinor = 0;
