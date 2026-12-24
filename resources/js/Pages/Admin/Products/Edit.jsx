@@ -63,6 +63,7 @@ export default function ProductEdit({ product, categories = [], brands = [], att
         fabric: product?.fabric || '',
         fit: product?.fit || '',
         care: product?.care || '',
+        custom_attributes: product?.custom_attributes || [],
         featured_media_id: product?.featured_media_id || null,
         gallery_ids: product?.gallery_ids || [],
         category_ids: product?.category_ids || [],
@@ -114,6 +115,49 @@ export default function ProductEdit({ product, categories = [], brands = [], att
 
     const removeVariant = (idx) => {
         form.setData('variants', form.data.variants.filter((_, i) => i !== idx));
+    };
+
+    const addCustomAttribute = () => {
+        form.setData('custom_attributes', [
+            ...form.data.custom_attributes,
+            { name: '', values: '', visible: true, used_for_variations: form.data.type === 'variable' },
+        ]);
+    };
+
+    const updateCustomAttr = (idx, key, val) => {
+        const next = [...form.data.custom_attributes];
+        next[idx] = { ...next[idx], [key]: val };
+        form.setData('custom_attributes', next);
+    };
+
+    const removeCustomAttr = (idx) => {
+        form.setData('custom_attributes', form.data.custom_attributes.filter((_, i) => i !== idx));
+    };
+
+    const generateVariationsFromCustom = () => {
+        const usable = form.data.custom_attributes
+            .filter((a) => a.used_for_variations && a.name.trim() && a.values.trim())
+            .map((a) => a.values.split(/[|,]/).map((v) => v.trim()).filter(Boolean))
+            .filter((arr) => arr.length > 0);
+
+        if (usable.length === 0) return;
+        const combos = usable.reduce((acc, vals) => acc.flatMap((prefix) => vals.map((v) => [...prefix, v])), [[]]);
+        const limited = combos.slice(0, 50);
+        const generated = limited.map((parts, idx) => ({
+            sku: `${form.data.sku || 'VAR'}-${idx + 1}`,
+            title: parts.join(' / '),
+            regular_price: form.data.regular_price,
+            sale_price: '',
+            manage_stock: true,
+            stock_quantity: 10,
+            stock_status: 'instock',
+            weight_grams: '',
+            media_id: null,
+            image_url: '',
+            is_active: true,
+        }));
+        form.setData('variants', [...form.data.variants, ...generated]);
+        setActiveTab('variations');
     };
 
     const submit = (e) => {
@@ -378,10 +422,66 @@ export default function ProductEdit({ product, categories = [], brands = [], att
 
                                 {activeTab === 'attributes' && (
                                     <div>
-                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                                            <span style={{ color: 'var(--adm-muted)' }}>Available global store attributes (Size, Color, etc.):</span>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+                                            <div>
+                                                <strong>Custom product attributes</strong>
+                                                <div style={{ fontSize: 11.5, color: 'var(--adm-muted)' }}>
+                                                    Saved ONLY for this product — will NOT be added to global Products → Attributes.
+                                                </div>
+                                            </div>
+                                            <button type="button" className="adm-btn" style={{ padding: '5px 10px', fontSize: 12 }} onClick={addCustomAttribute}>
+                                                + Add custom attribute
+                                            </button>
+                                        </div>
+
+                                        {form.data.custom_attributes.length > 0 && (
+                                            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 16 }}>
+                                                {form.data.custom_attributes.map((ca, idx) => (
+                                                    <div key={idx} style={{ border: '1px solid #C3C4C7', background: '#FFFFFF', padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                                                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr auto', gap: 8, alignItems: 'center' }}>
+                                                            <input
+                                                                className="adm-input"
+                                                                placeholder="Name (e.g. Collar Style)"
+                                                                value={ca.name || ''}
+                                                                onChange={(e) => updateCustomAttr(idx, 'name', e.target.value)}
+                                                            />
+                                                            <input
+                                                                className="adm-input"
+                                                                placeholder='Enter values separated by "|" (e.g. Round | V-Neck | Band)'
+                                                                value={ca.values || ''}
+                                                                onChange={(e) => updateCustomAttr(idx, 'values', e.target.value)}
+                                                            />
+                                                            <button type="button" onClick={() => removeCustomAttr(idx)} style={{ border: 0, background: 'none', color: 'var(--adm-danger)', cursor: 'pointer' }} title="Remove">
+                                                                <Trash2 size={15} />
+                                                            </button>
+                                                        </div>
+                                                        <div style={{ display: 'flex', gap: 16, fontSize: 12 }}>
+                                                            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                                                                <input type="checkbox" checked={Boolean(ca.visible)} onChange={(e) => updateCustomAttr(idx, 'visible', e.target.checked)} />
+                                                                Visible on the product page
+                                                            </label>
+                                                            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                                                                <input type="checkbox" checked={Boolean(ca.used_for_variations)} onChange={(e) => updateCustomAttr(idx, 'used_for_variations', e.target.checked)} />
+                                                                Used for variations
+                                                            </label>
+                                                        </div>
+                                                    </div>
+                                                ))}
+
+                                                {form.data.type === 'variable' && form.data.custom_attributes.some((a) => a.used_for_variations && a.values?.trim()) && (
+                                                    <div>
+                                                        <button type="button" className="adm-btn adm-btn-secondary" onClick={generateVariationsFromCustom}>
+                                                            Generate variations from custom attributes →
+                                                        </button>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        )}
+
+                                        <div style={{ borderTop: '1px solid #DCDBE0', paddingTop: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                                            <span style={{ color: 'var(--adm-muted)', fontSize: 12.5 }}>Global store attributes (shared across all products):</span>
                                             <Link href="/admin/products/attributes" className="adm-btn adm-btn-secondary" style={{ padding: '4px 10px', fontSize: 12 }}>
-                                                + Manage Attributes
+                                                Manage Global Attributes
                                             </Link>
                                         </div>
                                         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>

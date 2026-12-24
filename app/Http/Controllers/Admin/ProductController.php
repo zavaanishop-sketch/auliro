@@ -124,6 +124,7 @@ class ProductController extends Controller
             'fabric' => $product->fabric ?? '',
             'fit' => $product->fit ?? '',
             'care' => $product->care ?? '',
+            'custom_attributes' => is_array($product->custom_attributes_json) ? $product->custom_attributes_json : [],
             'featured_media_id' => $product->featured_media_id,
             'featured_image_url' => $product->featuredMedia?->url,
             'gallery_ids' => $product->gallery->pluck('id')->all(),
@@ -250,6 +251,11 @@ class ProductController extends Controller
             'fabric' => ['nullable', 'string', 'max:120'],
             'fit' => ['nullable', 'string', 'max:120'],
             'care' => ['nullable', 'string', 'max:255'],
+            'custom_attributes' => ['nullable', 'array'],
+            'custom_attributes.*.name' => ['nullable', 'string', 'max:100'],
+            'custom_attributes.*.values' => ['nullable', 'string', 'max:500'],
+            'custom_attributes.*.visible' => ['nullable', 'boolean'],
+            'custom_attributes.*.used_for_variations' => ['nullable', 'boolean'],
             'featured_media_id' => ['nullable', 'integer', 'exists:media,id'],
             'gallery_ids' => ['array'],
             'gallery_ids.*' => ['integer', 'exists:media,id'],
@@ -303,6 +309,16 @@ class ProductController extends Controller
             'fabric' => $data['fabric'] ?? null,
             'fit' => $data['fit'] ?? null,
             'care' => $data['care'] ?? null,
+            'custom_attributes_json' => collect($data['custom_attributes'] ?? [])
+                ->filter(fn ($a) => trim((string) ($a['name'] ?? '')) !== '')
+                ->map(fn ($a) => [
+                    'name' => trim((string) $a['name']),
+                    'values' => trim((string) ($a['values'] ?? '')),
+                    'visible' => (bool) ($a['visible'] ?? true),
+                    'used_for_variations' => (bool) ($a['used_for_variations'] ?? false),
+                ])
+                ->values()
+                ->all(),
             'featured_media_id' => ! empty($data['featured_media_id']) ? (int) $data['featured_media_id'] : null,
         ];
     }

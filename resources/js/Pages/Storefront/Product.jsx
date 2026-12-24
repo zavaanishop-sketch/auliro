@@ -314,6 +314,15 @@ export default function Product({ product, related = [] }) {
                                         {product.fabric && <div style={{ marginTop: 8 }}><strong>Fabric:</strong> {product.fabric}</div>}
                                         {product.fit && <div><strong>Fit:</strong> {product.fit}</div>}
                                         {product.care && <div><strong>Care:</strong> {product.care}</div>}
+                                        {product.custom_attributes?.length > 0 && (
+                                            <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--sf-hairline)', display: 'flex', flexDirection: 'column', gap: 4 }}>
+                                                {product.custom_attributes.map((ca, idx) => (
+                                                    <div key={idx}>
+                                                        <strong>{ca.name}:</strong> {String(ca.values || '').split('|').map((v) => v.trim()).filter(Boolean).join(', ')}
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        )}
                                     </div>
                                 )}
                             </div>

@@ -56,6 +56,7 @@ class Product extends Model
         'fit',
         'care',
         'size_guide_json',
+        'custom_attributes_json',
         'seo_title',
         'seo_description',
         'published_at',
@@ -74,6 +75,7 @@ class Product extends Model
             'is_downloadable' => 'boolean',
             'is_featured' => 'boolean',
             'size_guide_json' => 'array',
+            'custom_attributes_json' => 'array',
         ];
     }
 

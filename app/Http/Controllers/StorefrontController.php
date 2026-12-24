@@ -289,6 +289,10 @@ class StorefrontController extends Controller
                 'fit' => $product->fit,
                 'care' => $product->care,
                 'size_guide' => $product->size_guide_json ?? [],
+                'custom_attributes' => collect($product->custom_attributes_json ?? [])
+                    ->filter(fn ($a) => ! empty($a['visible']) && ! empty($a['name']))
+                    ->values()
+                    ->all(),
                 'brand' => $product->brand,
                 'categories' => $product->categories,
                 'attributes' => $attributesList,
