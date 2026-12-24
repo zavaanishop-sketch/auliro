@@ -921,17 +921,35 @@ export default function ProductEdit({ product, categories = [], brands = [], att
                     </div>
 
                     {/* Brand */}
-                    {brands.length > 0 && (
-                        <div className="adm-panel" style={{ marginBottom: 0 }}>
-                            <div className="adm-panel-head">Product brand</div>
-                            <div className="adm-panel-body">
-                                <select className="adm-select" value={form.data.brand_id} onChange={(e) => form.setData('brand_id', e.target.value)}>
-                                    <option value="">None</option>
-                                    {brands.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-                                </select>
-                            </div>
+                    <div className="adm-panel" style={{ marginBottom: 0 }}>
+                        <div className="adm-panel-head" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <span>Product brand</span>
+                            <Link href="/admin/products/brands" style={{ fontSize: 11.5, color: '#2271b1', fontWeight: 400 }}>
+                                + Add new brand
+                            </Link>
                         </div>
-                    )}
+                        <div className="adm-panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                            <select className="adm-select" value={form.data.brand_id} onChange={(e) => form.setData('brand_id', e.target.value)}>
+                                <option value="">— No brand —</option>
+                                {brands.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+                            </select>
+                            {(() => {
+                                const selectedBrand = brands.find((b) => Number(b.id) === Number(form.data.brand_id));
+                                if (!selectedBrand?.logo_url) return null;
+                                return (
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 8px', border: '1px solid #dcdcde', borderRadius: 3, background: '#fff' }}>
+                                        <span style={{ fontSize: 11.5, color: '#646970' }}>Logo:</span>
+                                        <img src={selectedBrand.logo_url} alt={selectedBrand.name} style={{ maxHeight: 28, maxWidth: 110, objectFit: 'contain' }} />
+                                    </div>
+                                );
+                            })()}
+                            {brands.length === 0 && (
+                                <div style={{ fontSize: 11.5, color: '#646970' }}>
+                                    No brands created yet. <Link href="/admin/products/brands" style={{ color: '#2271b1' }}>Create one here</Link>.
+                                </div>
+                            )}
+                        </div>
+                    </div>
 
                     {/* Product Image (Featured) */}
                     <div className="adm-panel" style={{ marginBottom: 0 }}>

@@ -130,7 +130,12 @@ class ProductController extends Controller
         return [
             'product' => $product ? $this->serializeForEditor($product) : null,
             'categories' => Category::query()->orderBy('sort_order')->orderBy('name')->get(['id', 'name', 'parent_id']),
-            'brands' => Brand::query()->orderBy('name')->get(['id', 'name']),
+            'brands' => Brand::query()->with('logo')->orderBy('name')->get()->map(fn (Brand $b) => [
+                'id' => $b->id,
+                'name' => $b->name,
+                'slug' => $b->slug,
+                'logo_url' => $b->logo?->url,
+            ]),
             'attributes' => Attribute::query()->with('terms')->orderBy('sort_order')->get(),
             'mediaList' => Media::query()->latest('id')->take(80)->get()->map(fn (Media $m) => [
                 'id' => $m->id,

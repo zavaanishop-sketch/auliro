@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { ChevronDown, ChevronLeft, ChevronRight, MessageCircle, RefreshCw, ShieldCheck, Truck, Wallet } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, MessageCircle, PhoneCall, RefreshCw, ShieldCheck, ShoppingBag, Truck, Wallet } from 'lucide-react';
 import StorefrontLayout from '../../Layouts/StorefrontLayout';
 import ProductCard from '../../Components/ProductCard';
 
@@ -82,7 +82,9 @@ export default function Product({ product, related = [] }) {
         });
     };
 
-    const whatsappPhone = (store?.phone || '+8801700000000').replace(/[^\d]/g, '');
+    const rawPhone = store?.phone || '+8801700000000';
+    const whatsappPhone = rawPhone.replace(/[^\d]/g, '');
+    const callPhone = rawPhone.replace(/[^\d+]/g, '');
     const waText = encodeURIComponent(`Assalamu Alaikum! I would like to order: ${product.title}${matchedVariant ? ` (${matchedVariant.title})` : ''} - ${displayPrice}`);
 
     const prevImg = () => setActiveImgIdx((i) => (i - 1 + gallery.length) % gallery.length);
@@ -279,32 +281,137 @@ export default function Product({ product, related = [] }) {
                             </div>
                         )}
 
-                        {/* Quantity + Add to Bag */}
-                        <div style={{ display: 'flex', gap: 10, marginTop: 8, marginBottom: 10 }}>
+                        {/* Quantity */}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 8, marginBottom: 14 }}>
+                            <span style={{ fontSize: 12, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--sf-muted)', fontWeight: 600 }}>Quantity</span>
                             <div className="sf-pdp-qty" aria-label="Quantity selector">
                                 <button type="button" onClick={() => setQuantity((q) => Math.max(1, q - 1))} aria-label="Decrease quantity">−</button>
                                 <span>{quantity}</span>
                                 <button type="button" onClick={() => setQuantity((q) => Math.min(20, q + 1))} aria-label="Increase quantity">+</button>
                             </div>
-                            <button type="button" className="sf-btn" style={{ flex: 1, minHeight: 48 }} disabled={!canBuy} onClick={() => submitBag(false)}>
-                                Add to Bag
-                            </button>
                         </div>
 
-                        <button
-                            type="button"
-                            className="sf-btn sf-btn-accent"
-                            style={{ width: '100%', minHeight: 48 }}
-                            disabled={!canBuy}
-                            onClick={() => submitBag(true)}
-                        >
-                            Order Now · Cash on Delivery
-                        </button>
+                        {/* 2x2 Action Buttons Grid */}
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 14 }}>
+                            <button
+                                type="button"
+                                disabled={!canBuy}
+                                onClick={() => submitBag(false)}
+                                style={{
+                                    minHeight: 46,
+                                    borderRadius: 6,
+                                    border: 0,
+                                    background: canBuy ? '#EB7F2E' : '#C9B9AD',
+                                    color: '#fff',
+                                    fontSize: 13.5,
+                                    fontWeight: 700,
+                                    letterSpacing: '0.03em',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    gap: 7,
+                                    cursor: canBuy ? 'pointer' : 'not-allowed',
+                                }}
+                            >
+                                <ShoppingBag size={16} />
+                                ADD TO CART
+                            </button>
 
-                        <a href={`https://wa.me/${whatsappPhone}?text=${waText}`} target="_blank" rel="noreferrer" className="sf-pdp-whatsapp">
-                            <MessageCircle size={16} />
-                            Order / Ask via WhatsApp
-                        </a>
+                            <button
+                                type="button"
+                                disabled={!canBuy}
+                                onClick={() => submitBag(true)}
+                                style={{
+                                    minHeight: 46,
+                                    borderRadius: 6,
+                                    border: 0,
+                                    background: canBuy ? '#0B201E' : '#6A7574',
+                                    color: '#fff',
+                                    fontSize: 13.5,
+                                    fontWeight: 700,
+                                    letterSpacing: '0.03em',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    cursor: canBuy ? 'pointer' : 'not-allowed',
+                                }}
+                            >
+                                BUY NOW
+                            </button>
+
+                            <a
+                                href={`https://wa.me/${whatsappPhone}?text=${waText}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                style={{
+                                    minHeight: 46,
+                                    borderRadius: 6,
+                                    background: '#2AA85A',
+                                    color: '#fff',
+                                    fontSize: 13.5,
+                                    fontWeight: 600,
+                                    textDecoration: 'none',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    gap: 7,
+                                }}
+                            >
+                                <MessageCircle size={16} />
+                                Order On WhatsApp
+                            </a>
+
+                            <a
+                                href={`tel:${callPhone}`}
+                                style={{
+                                    minHeight: 46,
+                                    borderRadius: 6,
+                                    background: '#1E408A',
+                                    color: '#fff',
+                                    fontSize: 13.5,
+                                    fontWeight: 600,
+                                    textDecoration: 'none',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    gap: 7,
+                                }}
+                            >
+                                <PhoneCall size={16} />
+                                Call For Order
+                            </a>
+                        </div>
+
+                        {/* Brand Badge */}
+                        {product.brand && (
+                            <Link
+                                href={`/brand/${product.brand.slug}`}
+                                style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: 10,
+                                    padding: '8px 14px',
+                                    border: '1px solid #d5d9df',
+                                    borderRadius: 5,
+                                    background: '#fff',
+                                    color: '#1f2937',
+                                    textDecoration: 'none',
+                                    fontSize: 13.5,
+                                    marginBottom: 16,
+                                }}
+                            >
+                                <span style={{ color: '#374151', fontWeight: 500 }}>Brand:</span>
+                                {product.brand.logo_url ? (
+                                    <img
+                                        src={product.brand.logo_url}
+                                        alt={product.brand.name}
+                                        style={{ maxHeight: 30, maxWidth: 120, objectFit: 'contain', display: 'block' }}
+                                    />
+                                ) : (
+                                    <strong style={{ color: '#111827' }}>{product.brand.name}</strong>
+                                )}
+                            </Link>
+                        )}
 
                         {/* Trust & Delivery Strip */}
                         <div className="sf-pdp-trust">

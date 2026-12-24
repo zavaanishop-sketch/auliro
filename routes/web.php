@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\Admin\AttributeController as AdminAttributeController;
+use App\Http\Controllers\Admin\BrandController as AdminBrandController;
 use App\Http\Controllers\Admin\CategoryController as AdminCategoryController;
 use App\Http\Controllers\Admin\CouponController as AdminCouponController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
@@ -22,6 +23,7 @@ Route::get('/', [StorefrontController::class, 'home'])->name('home');
 Route::get('/shop', [StorefrontController::class, 'collection'])->name('collection.all');
 Route::get('/collections/{slug}', [StorefrontController::class, 'collection'])->name('collection.show');
 Route::get('/product-category/{slug}', [StorefrontController::class, 'collection'])->name('product-category.show');
+Route::get('/brand/{slug}', [StorefrontController::class, 'brand'])->name('brand.show');
 Route::get('/search', [StorefrontController::class, 'collection'])->name('search');
 Route::get('/search/suggestions', [StorefrontController::class, 'searchSuggestions'])->name('search.suggestions');
 Route::get('/products/{slug}', [StorefrontController::class, 'product'])->name('product.show');
@@ -72,6 +74,10 @@ Route::middleware(['auth', 'permission:admin.access'])->prefix('admin')->name('a
         Route::post('/products/categories', [AdminCategoryController::class, 'store'])->name('products.categories.store');
         Route::put('/products/categories/{category}', [AdminCategoryController::class, 'update'])->name('products.categories.update');
         Route::delete('/products/categories/{category}', [AdminCategoryController::class, 'destroy'])->name('products.categories.destroy');
+        Route::get('/products/brands', [AdminBrandController::class, 'index'])->name('products.brands.index');
+        Route::post('/products/brands', [AdminBrandController::class, 'store'])->name('products.brands.store');
+        Route::put('/products/brands/{brand}', [AdminBrandController::class, 'update'])->name('products.brands.update');
+        Route::delete('/products/brands/{brand}', [AdminBrandController::class, 'destroy'])->name('products.brands.destroy');
         Route::get('/products/attributes', [AdminAttributeController::class, 'index'])->name('products.attributes.index');
         Route::post('/products/attributes', [AdminAttributeController::class, 'store'])->name('products.attributes.store');
         Route::delete('/products/attributes/{attribute}', [AdminAttributeController::class, 'destroy'])->name('products.attributes.destroy');

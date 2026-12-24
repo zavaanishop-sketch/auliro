@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Brand;
 use App\Models\Category;
 use App\Models\HomeSection;
 use App\Models\Order;
@@ -145,6 +146,10 @@ class StorefrontController extends Controller
             $query->whereHas('variants.attributeTerms', fn ($q) => $q->where('slug', $color));
         }
 
+        if ($brandSlug = $request->query('brand')) {
+            $query->whereHas('brand', fn ($q) => $q->where('slug', $brandSlug));
+        }
+
         if ($request->query('in_stock') === '1') {
             $query->where('stock_status', 'instock');
         }
@@ -207,7 +212,8 @@ class StorefrontController extends Controller
             ->with([
                 'featuredMedia',
                 'gallery',
-                'brand:id,name,slug',
+                'brand.logo',
+                'categories:id,name,slug',
                 'categories:id,name,slug',
                 'variants.attributeTerms.attribute',
                 'variants.media',
@@ -293,12 +299,54 @@ class StorefrontController extends Controller
                     ->filter(fn ($a) => ! empty($a['visible']) && ! empty($a['name']))
                     ->values()
                     ->all(),
-                'brand' => $product->brand,
+                'brand' => $product->brand ? [
+                    'id' => $product->brand->id,
+                    'name' => $product->brand->name,
+                    'slug' => $product->brand->slug,
+                    'description' => $product->brand->description,
+                    'logo_url' => $product->brand->logo?->url,
+                ] : null,
                 'categories' => $product->categories,
                 'attributes' => $attributesList,
                 'reviews' => $product->approvedReviews,
             ],
             'related' => $related,
+        ]);
+    }
+
+    public function brand(Request $request, string $slug): Response
+    {
+        $brand = Brand::query()->with('logo')->where('slug', $slug)->where('is_active', true)->firstOrFail();
+
+        $query = Product::query()
+            ->published()
+            ->where('brand_id', $brand->id)
+            ->with(['featuredMedia', 'categories:id,name,slug', 'variants.attributeTerms.attribute', 'variants.media']);
+
+        $sort = $request->query('sort', 'newest');
+        match ($sort) {
+            'price_asc' => $query->orderByRaw('COALESCE(sale_price_minor, regular_price_minor) ASC'),
+            'price_desc' => $query->orderByRaw('COALESCE(sale_price_minor, regular_price_minor) DESC'),
+            default => $query->latest('published_at'),
+        };
+
+        $products = $query->paginate(12)->withQueryString()->through(fn (Product $p) => $p->toCardArray());
+
+        return Inertia::render('Storefront/Collection', [
+            'category' => [
+                'name' => $brand->name,
+                'slug' => $brand->slug,
+                'description' => $brand->description,
+            ],
+            'products' => $products,
+            'filters' => [
+                'q' => (string) $request->query('q', ''),
+                'size' => (string) $request->query('size', ''),
+                'color' => (string) $request->query('color', ''),
+                'in_stock' => (string) $request->query('in_stock', ''),
+                'sort' => $sort,
+            ],
+            'categories' => Category::query()->where('is_active', true)->orderBy('sort_order')->get(['id', 'name', 'slug']),
         ]);
     }
 

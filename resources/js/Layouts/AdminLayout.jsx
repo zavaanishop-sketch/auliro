@@ -16,6 +16,7 @@ const navItems = [
             { label: 'All Products', href: '/admin/products', exact: true },
             { label: 'Add New', href: '/admin/products/create', exact: true },
             { label: 'Categories', href: '/admin/products/categories', exact: true },
+            { label: 'Brands', href: '/admin/products/brands', exact: true },
             { label: 'Attributes', href: '/admin/products/attributes', exact: true },
         ],
     },
