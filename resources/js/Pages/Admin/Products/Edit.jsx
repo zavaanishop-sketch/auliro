@@ -378,7 +378,12 @@ export default function ProductEdit({ product, categories = [], brands = [], att
 
                                 {activeTab === 'attributes' && (
                                     <div>
-                                        <p style={{ marginTop: 0, color: 'var(--adm-muted)' }}>Available global store attributes (Size, Color, etc.):</p>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                                            <span style={{ color: 'var(--adm-muted)' }}>Available global store attributes (Size, Color, etc.):</span>
+                                            <Link href="/admin/products/attributes" className="adm-btn adm-btn-secondary" style={{ padding: '4px 10px', fontSize: 12 }}>
+                                                + Manage Attributes
+                                            </Link>
+                                        </div>
                                         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                                             {attributes.map((attr) => (
                                                 <div key={attr.id} style={{ border: '1px solid #DCDBE0', padding: 10, background: '#FAFAFA' }}>

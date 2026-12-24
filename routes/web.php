@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AccountController;
+use App\Http\Controllers\Admin\AttributeController as AdminAttributeController;
 use App\Http\Controllers\Admin\CategoryController as AdminCategoryController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\MediaController as AdminMediaController;
@@ -70,6 +71,11 @@ Route::middleware(['auth', 'permission:admin.access'])->prefix('admin')->name('a
         Route::post('/products/categories', [AdminCategoryController::class, 'store'])->name('products.categories.store');
         Route::put('/products/categories/{category}', [AdminCategoryController::class, 'update'])->name('products.categories.update');
         Route::delete('/products/categories/{category}', [AdminCategoryController::class, 'destroy'])->name('products.categories.destroy');
+        Route::get('/products/attributes', [AdminAttributeController::class, 'index'])->name('products.attributes.index');
+        Route::post('/products/attributes', [AdminAttributeController::class, 'store'])->name('products.attributes.store');
+        Route::delete('/products/attributes/{attribute}', [AdminAttributeController::class, 'destroy'])->name('products.attributes.destroy');
+        Route::post('/products/attributes/{attribute}/terms', [AdminAttributeController::class, 'storeTerm'])->name('products.attributes.terms.store');
+        Route::delete('/products/attributes/{attribute}/terms/{term}', [AdminAttributeController::class, 'destroyTerm'])->name('products.attributes.terms.destroy');
         Route::get('/products/create', [AdminProductController::class, 'create'])->name('products.create');
         Route::post('/products', [AdminProductController::class, 'store'])->name('products.store');
         Route::get('/products/{product}/edit', [AdminProductController::class, 'edit'])->name('products.edit');

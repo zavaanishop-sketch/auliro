@@ -261,5 +261,13 @@ class CommerceAcceptanceTest extends TestCase
             'description' => 'Festive edit',
         ])->assertRedirect();
         $this->get('/product-category/eid-special')->assertOk();
+
+        // Attributes & Terms management
+        $this->actingAs($admin)->get('/admin/products/attributes')->assertOk();
+        $this->actingAs($admin)->post('/admin/products/attributes', [
+            'name' => 'Fabric Type',
+            'slug' => 'fabric-type',
+            'type' => 'button',
+        ])->assertRedirect();
     }
 }
