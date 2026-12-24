@@ -3,6 +3,7 @@
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\Admin\AttributeController as AdminAttributeController;
 use App\Http\Controllers\Admin\CategoryController as AdminCategoryController;
+use App\Http\Controllers\Admin\CouponController as AdminCouponController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\MediaController as AdminMediaController;
 use App\Http\Controllers\Admin\OrderController as AdminOrderController;
@@ -134,12 +135,15 @@ Route::middleware(['auth', 'permission:admin.access'])->prefix('admin')->name('a
     Route::get('/customers', [StoreAdminController::class, 'customers'])
         ->middleware('permission:customers.view')
         ->name('customers.index');
-    Route::get('/coupons', [StoreAdminController::class, 'coupons'])
-        ->middleware('permission:marketing.manage')
-        ->name('coupons.index');
-    Route::post('/coupons', [StoreAdminController::class, 'storeCoupon'])
-        ->middleware('permission:marketing.manage')
-        ->name('coupons.store');
+    Route::middleware('permission:marketing.manage')->group(function (): void {
+        Route::get('/coupons', [AdminCouponController::class, 'index'])->name('coupons.index');
+        Route::get('/coupons/create', [AdminCouponController::class, 'create'])->name('coupons.create');
+        Route::post('/coupons', [AdminCouponController::class, 'store'])->name('coupons.store');
+        Route::post('/coupons/bulk', [AdminCouponController::class, 'bulk'])->name('coupons.bulk');
+        Route::get('/coupons/{coupon}/edit', [AdminCouponController::class, 'edit'])->name('coupons.edit');
+        Route::put('/coupons/{coupon}', [AdminCouponController::class, 'update'])->name('coupons.update');
+        Route::delete('/coupons/{coupon}', [AdminCouponController::class, 'destroy'])->name('coupons.destroy');
+    });
     Route::get('/appearance/homepage', [StoreAdminController::class, 'homepage'])
         ->middleware('permission:appearance.manage')
         ->name('appearance.homepage');
