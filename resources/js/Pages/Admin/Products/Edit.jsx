@@ -1,28 +1,72 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Head, Link, router, useForm } from '@inertiajs/react';
+import {
+    Box, ExternalLink, Image as ImageIcon, Layers, Link2, List, Package,
+    Settings, SlidersHorizontal, Trash2, Truck, X,
+} from 'lucide-react';
 import AdminLayout from '../../../Layouts/AdminLayout';
 
-export default function ProductEdit({ product, categories = [], mediaList = [] }) {
+const TABS = [
+    { id: 'general', label: 'General', icon: Settings },
+    { id: 'inventory', label: 'Inventory', icon: Box },
+    { id: 'shipping', label: 'Shipping', icon: Truck },
+    { id: 'attributes', label: 'Attributes', icon: List },
+    { id: 'variations', label: 'Variations', icon: Layers, variableOnly: true },
+    { id: 'advanced', label: 'Advanced', icon: SlidersHorizontal },
+];
+
+export default function ProductEdit({ product, categories = [], brands = [], attributes = [], mediaList = [] }) {
     const isEdit = Boolean(product);
+    const [activeTab, setActiveTab] = useState('general');
+    const [showSchedule, setShowSchedule] = useState(Boolean(product?.sale_starts_at || product?.sale_ends_at));
+    const [mediaModal, setMediaModal] = useState(null); // 'featured' | 'gallery' | { variantIdx }
+    const [featuredPreview, setFeaturedPreview] = useState(product?.featured_image_url || '');
+    const [galleryItems, setGalleryItems] = useState(product?.gallery_items || []);
+    const [editingSlug, setEditingSlug] = useState(false);
+
     const form = useForm({
         title: product?.title || '',
         title_bn: product?.title_bn || '',
         slug: product?.slug || '',
         type: product?.type || 'simple',
         status: product?.status || 'published',
+        visibility: product?.visibility || 'visible',
         sku: product?.sku || '',
+        gtin: product?.gtin || '',
+        brand_id: product?.brand_id || '',
         short_description: product?.short_description || '',
         description: product?.description || '',
         regular_price: product?.regular_price || '',
         sale_price: product?.sale_price || '',
+        sale_starts_at: product?.sale_starts_at || '',
+        sale_ends_at: product?.sale_ends_at || '',
+        tax_status: product?.tax_status || 'taxable',
+        tax_class: product?.tax_class || 'standard',
         manage_stock: product?.manage_stock ?? false,
         stock_quantity: product?.stock_quantity ?? 0,
+        low_stock_threshold: product?.low_stock_threshold ?? 3,
+        stock_status: product?.stock_status || 'instock',
+        backorders: product?.backorders || 'no',
+        sold_individually: product?.sold_individually ?? false,
+        weight_grams: product?.weight_grams ?? '',
+        length_mm: product?.length_mm ?? '',
+        width_mm: product?.width_mm ?? '',
+        height_mm: product?.height_mm ?? '',
+        shipping_class: product?.shipping_class || '',
+        is_virtual: product?.is_virtual ?? false,
+        is_downloadable: product?.is_downloadable ?? false,
+        is_featured: product?.is_featured ?? false,
+        purchase_note: product?.purchase_note || '',
+        external_url: product?.external_url || '',
+        button_text: product?.button_text || '',
+        menu_order: product?.menu_order ?? 0,
         fabric: product?.fabric || '',
         fit: product?.fit || '',
         care: product?.care || '',
-        is_featured: product?.is_featured ?? false,
-        featured_media_id: product?.featured_media_id || (mediaList[0]?.id ?? ''),
+        featured_media_id: product?.featured_media_id || null,
+        gallery_ids: product?.gallery_ids || [],
         category_ids: product?.category_ids || [],
+        tags_text: product?.tags_text || '',
         variants: product?.variants || [],
     });
 
@@ -31,10 +75,34 @@ export default function ProductEdit({ product, categories = [], mediaList = [] }
         form.setData('category_ids', exists ? form.data.category_ids.filter((c) => c !== id) : [...form.data.category_ids, id]);
     };
 
+    const pickMedia = (m) => {
+        if (mediaModal === 'featured') {
+            form.setData('featured_media_id', m.id);
+            setFeaturedPreview(m.url);
+        } else if (mediaModal === 'gallery') {
+            if (!galleryItems.some((g) => g.id === m.id)) {
+                const next = [...galleryItems, m];
+                setGalleryItems(next);
+                form.setData('gallery_ids', next.map((g) => g.id));
+            }
+        } else if (mediaModal && typeof mediaModal === 'object' && mediaModal.variantIdx !== undefined) {
+            const next = [...form.data.variants];
+            next[mediaModal.variantIdx] = { ...next[mediaModal.variantIdx], media_id: m.id, image_url: m.url };
+            form.setData('variants', next);
+        }
+        setMediaModal(null);
+    };
+
+    const removeGalleryItem = (id) => {
+        const next = galleryItems.filter((g) => g.id !== id);
+        setGalleryItems(next);
+        form.setData('gallery_ids', next.map((g) => g.id));
+    };
+
     const addVariantRow = () => {
         form.setData('variants', [
             ...form.data.variants,
-            { sku: '', title: '', regular_price: form.data.regular_price, sale_price: '', stock_quantity: 5, is_active: true },
+            { sku: '', title: '', regular_price: form.data.regular_price, sale_price: '', manage_stock: true, stock_quantity: 10, stock_status: 'instock', weight_grams: '', media_id: null, image_url: '', is_active: true },
         ]);
     };
 
@@ -44,136 +112,364 @@ export default function ProductEdit({ product, categories = [], mediaList = [] }
         form.setData('variants', next);
     };
 
+    const removeVariant = (idx) => {
+        form.setData('variants', form.data.variants.filter((_, i) => i !== idx));
+    };
+
     const submit = (e) => {
         e.preventDefault();
         if (isEdit) {
-            form.put(`/admin/products/${product.id}`);
+            form.put(`/admin/products/${product.id}`, { preserveScroll: true });
         } else {
             form.post('/admin/products');
         }
     };
 
     return (
-        <AdminLayout title={isEdit ? 'Edit Product' : 'Add New Product'}>
-            <Head title={`${isEdit ? 'Edit' : 'New'} Product — Auliro Admin`} />
+        <AdminLayout title={isEdit ? 'Edit product' : 'Add new product'}>
+            <Head title={`${isEdit ? 'Edit' : 'Add New'} Product — Auliro Admin`} />
 
-            <form onSubmit={submit} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 280px', gap: 16, alignItems: 'start' }}>
-                <div>
-                    <div className="adm-panel">
-                        <div className="adm-panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                            <div>
-                                <label style={{ fontWeight: 600, display: 'block', marginBottom: 4 }}>Product Name *</label>
-                                <input className="adm-input" style={{ fontSize: 16, padding: 8 }} value={form.data.title} onChange={(e) => form.setData('title', e.target.value)} required />
-                                {form.errors.title && <div style={{ color: 'var(--adm-danger)', fontSize: 12 }}>{form.errors.title}</div>}
-                            </div>
-                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-                                <div>
-                                    <label style={{ display: 'block', marginBottom: 4 }}>Bangla Title (optional)</label>
-                                    <input className="adm-input" value={form.data.title_bn} onChange={(e) => form.setData('title_bn', e.target.value)} />
-                                </div>
-                                <div>
-                                    <label style={{ display: 'block', marginBottom: 4 }}>Slug</label>
-                                    <input className="adm-input" value={form.data.slug} onChange={(e) => form.setData('slug', e.target.value)} placeholder="auto-generated" />
-                                </div>
-                            </div>
-                            <div>
-                                <label style={{ display: 'block', marginBottom: 4 }}>Short Description</label>
-                                <textarea className="adm-textarea" rows="2" value={form.data.short_description} onChange={(e) => form.setData('short_description', e.target.value)} />
-                            </div>
-                            <div>
-                                <label style={{ display: 'block', marginBottom: 4 }}>Full Description</label>
-                                <textarea className="adm-textarea" rows="4" value={form.data.description} onChange={(e) => form.setData('description', e.target.value)} />
-                            </div>
-                        </div>
-                    </div>
+            <form onSubmit={submit} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 290px', gap: 18, alignItems: 'start' }}>
+                {/* MAIN COLUMN */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                    {/* Title & Permalink */}
+                    <div>
+                        <input
+                            className="adm-input"
+                            placeholder="Product name"
+                            style={{ fontSize: 19, padding: '9px 12px', fontWeight: 500 }}
+                            value={form.data.title}
+                            onChange={(e) => form.setData('title', e.target.value)}
+                            required
+                        />
+                        {form.errors.title && <div style={{ color: 'var(--adm-danger)', fontSize: 12, marginTop: 4 }}>{form.errors.title}</div>}
 
-                    <div className="adm-panel">
-                        <div className="adm-panel-head">Product Data</div>
-                        <div className="adm-panel-body" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
-                            <div>
-                                <label style={{ display: 'block', marginBottom: 4 }}>Product Type</label>
-                                <select className="adm-select" value={form.data.type} onChange={(e) => form.setData('type', e.target.value)}>
-                                    <option value="simple">Simple Product</option>
-                                    <option value="variable">Variable Product</option>
-                                    <option value="grouped">Grouped Product</option>
-                                    <option value="external">External / Affiliate</option>
-                                </select>
-                            </div>
-                            <div>
-                                <label style={{ display: 'block', marginBottom: 4 }}>SKU</label>
-                                <input className="adm-input" value={form.data.sku} onChange={(e) => form.setData('sku', e.target.value)} />
-                            </div>
-                            <div>
-                                <label style={{ display: 'block', marginBottom: 4 }}>Regular Price (BDT) *</label>
-                                <input type="number" step="0.01" className="adm-input" value={form.data.regular_price} onChange={(e) => form.setData('regular_price', e.target.value)} required />
-                            </div>
-                            <div>
-                                <label style={{ display: 'block', marginBottom: 4 }}>Sale Price (BDT)</label>
-                                <input type="number" step="0.01" className="adm-input" value={form.data.sale_price} onChange={(e) => form.setData('sale_price', e.target.value)} />
-                            </div>
-                            <div>
-                                <label style={{ display: 'block', marginBottom: 4 }}>Fabric</label>
-                                <input className="adm-input" value={form.data.fabric} onChange={(e) => form.setData('fabric', e.target.value)} />
-                            </div>
-                            <div>
-                                <label style={{ display: 'block', marginBottom: 4 }}>Fit</label>
-                                <input className="adm-input" value={form.data.fit} onChange={(e) => form.setData('fit', e.target.value)} />
-                            </div>
-                            {form.data.type !== 'variable' && (
-                                <>
-                                    <label style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 22 }}>
-                                        <input type="checkbox" checked={form.data.manage_stock} onChange={(e) => form.setData('manage_stock', e.target.checked)} />
-                                        Manage stock?
-                                    </label>
-                                    <div>
-                                        <label style={{ display: 'block', marginBottom: 4 }}>Stock Quantity</label>
-                                        <input type="number" className="adm-input" value={form.data.stock_quantity} onChange={(e) => form.setData('stock_quantity', parseInt(e.target.value, 10) || 0)} />
-                                    </div>
-                                </>
+                        <div style={{ fontSize: 12, color: 'var(--adm-muted)', marginTop: 6, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                            <Link2 size={13} />
+                            <span>Permalink:</span>
+                            <code>/products/{form.data.slug || 'auto-generated'}</code>
+                            <button type="button" onClick={() => setEditingSlug((v) => !v)} className="adm-btn adm-btn-secondary" style={{ padding: '2px 7px', fontSize: 11 }}>
+                                {editingSlug ? 'Done' : 'Edit'}
+                            </button>
+                            {editingSlug && (
+                                <input className="adm-input" style={{ width: 220, padding: '3px 8px' }} value={form.data.slug} onChange={(e) => form.setData('slug', e.target.value)} placeholder="custom-slug" />
                             )}
                         </div>
                     </div>
 
-                    {form.data.type === 'variable' && (
-                        <div className="adm-panel">
-                            <div className="adm-panel-head">
-                                <span>Variations ({form.data.variants.length})</span>
-                                <button type="button" className="adm-btn adm-btn-secondary" onClick={addVariantRow}>+ Add Variation</button>
-                            </div>
-                            <div className="adm-table-wrap">
-                                <table className="adm-table">
-                                    <thead>
-                                        <tr>
-                                            <th>Title (e.g. Ivory / M)</th>
-                                            <th>SKU</th>
-                                            <th>Regular (BDT)</th>
-                                            <th>Sale (BDT)</th>
-                                            <th>Stock Qty</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {form.data.variants.map((v, idx) => (
-                                            <tr key={idx}>
-                                                <td><input className="adm-input" value={v.title || ''} onChange={(e) => updateVariant(idx, 'title', e.target.value)} /></td>
-                                                <td><input className="adm-input" value={v.sku || ''} onChange={(e) => updateVariant(idx, 'sku', e.target.value)} /></td>
-                                                <td><input type="number" step="0.01" className="adm-input" value={v.regular_price || ''} onChange={(e) => updateVariant(idx, 'regular_price', e.target.value)} /></td>
-                                                <td><input type="number" step="0.01" className="adm-input" value={v.sale_price || ''} onChange={(e) => updateVariant(idx, 'sale_price', e.target.value)} /></td>
-                                                <td><input type="number" className="adm-input" style={{ width: 80 }} value={v.stock_quantity ?? 0} onChange={(e) => updateVariant(idx, 'stock_quantity', parseInt(e.target.value, 10) || 0)} /></td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
+                    {/* Product Description */}
+                    <div className="adm-panel" style={{ marginBottom: 0 }}>
+                        <div className="adm-panel-head">
+                            <span>Product description</span>
+                            <button type="button" className="adm-btn adm-btn-secondary" style={{ padding: '3px 8px', fontSize: 11 }} onClick={() => setMediaModal('gallery')}>
+                                <ImageIcon size={12} /> Add Media
+                            </button>
+                        </div>
+                        <div className="adm-panel-body">
+                            <textarea
+                                className="adm-textarea"
+                                rows="6"
+                                placeholder="Write full product description, craftsmanship details, sizing notes..."
+                                value={form.data.description}
+                                onChange={(e) => form.setData('description', e.target.value)}
+                            />
+                        </div>
+                    </div>
+
+                    {/* CLASSIC WOOCOMMERCE PRODUCT DATA BOX */}
+                    <div className="adm-panel" style={{ marginBottom: 0 }}>
+                        <div className="adm-panel-head" style={{ flexWrap: 'wrap', gap: 10 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                                <span>Product data —</span>
+                                <select
+                                    className="adm-select"
+                                    style={{ width: 170, padding: '3px 8px' }}
+                                    value={form.data.type}
+                                    onChange={(e) => {
+                                        const nextType = e.target.value;
+                                        form.setData('type', nextType);
+                                        if (nextType === 'variable') setActiveTab('variations');
+                                        else if (activeTab === 'variations') setActiveTab('general');
+                                    }}
+                                >
+                                    <option value="simple">Simple product</option>
+                                    <option value="variable">Variable product</option>
+                                    <option value="grouped">Grouped product</option>
+                                    <option value="external">External/Affiliate product</option>
+                                </select>
+                                <label style={{ fontWeight: 400, display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12 }}>
+                                    <input type="checkbox" checked={form.data.is_virtual} onChange={(e) => form.setData('is_virtual', e.target.checked)} />
+                                    Virtual
+                                </label>
+                                <label style={{ fontWeight: 400, display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12 }}>
+                                    <input type="checkbox" checked={form.data.is_downloadable} onChange={(e) => form.setData('is_downloadable', e.target.checked)} />
+                                    Downloadable
+                                </label>
                             </div>
                         </div>
-                    )}
+
+                        <div style={{ display: 'grid', gridTemplateColumns: '170px minmax(0, 1fr)', minHeight: 260 }}>
+                            {/* Left Vertical Tab Rail */}
+                            <div style={{ background: '#FAFAFA', borderRight: '1px solid #DCDBE0' }}>
+                                {TABS.filter((t) => !t.variableOnly || form.data.type === 'variable').map((tab) => {
+                                    const Icon = tab.icon;
+                                    const active = activeTab === tab.id;
+                                    return (
+                                        <button
+                                            key={tab.id}
+                                            type="button"
+                                            onClick={() => setActiveTab(tab.id)}
+                                            style={{
+                                                width: '100%',
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                gap: 8,
+                                                padding: '10px 12px',
+                                                border: 0,
+                                                borderBottom: '1px solid #EEEEEE',
+                                                background: active ? '#EEEEEE' : 'transparent',
+                                                color: active ? '#1D2327' : '#2271B1',
+                                                fontWeight: active ? 600 : 400,
+                                                cursor: 'pointer',
+                                                fontSize: 12.5,
+                                                textAlign: 'left',
+                                            }}
+                                        >
+                                            <Icon size={14} />
+                                            <span>{tab.label}</span>
+                                        </button>
+                                    );
+                                })}
+                            </div>
+
+                            {/* Tab Content */}
+                            <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12, fontSize: 13 }}>
+                                {activeTab === 'general' && (
+                                    <>
+                                        {form.data.type === 'external' && (
+                                            <>
+                                                <div style={{ display: 'grid', gridTemplateColumns: '150px 1fr', alignItems: 'center', gap: 10 }}>
+                                                    <label>Product URL</label>
+                                                    <input className="adm-input" placeholder="https://..." value={form.data.external_url} onChange={(e) => form.setData('external_url', e.target.value)} />
+                                                </div>
+                                                <div style={{ display: 'grid', gridTemplateColumns: '150px 1fr', alignItems: 'center', gap: 10 }}>
+                                                    <label>Button text</label>
+                                                    <input className="adm-input" placeholder="Buy product" value={form.data.button_text} onChange={(e) => form.setData('button_text', e.target.value)} />
+                                                </div>
+                                            </>
+                                        )}
+                                        <div style={{ display: 'grid', gridTemplateColumns: '150px 1fr', alignItems: 'center', gap: 10 }}>
+                                            <label>Regular price (৳) *</label>
+                                            <input type="number" step="0.01" className="adm-input" style={{ maxWidth: 220 }} value={form.data.regular_price} onChange={(e) => form.setData('regular_price', e.target.value)} required />
+                                        </div>
+                                        <div style={{ display: 'grid', gridTemplateColumns: '150px 1fr', alignItems: 'center', gap: 10 }}>
+                                            <label>Sale price (৳)</label>
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                                                <input type="number" step="0.01" className="adm-input" style={{ maxWidth: 220 }} value={form.data.sale_price} onChange={(e) => form.setData('sale_price', e.target.value)} />
+                                                <button type="button" onClick={() => setShowSchedule((v) => !v)} style={{ border: 0, background: 'none', color: '#2271B1', cursor: 'pointer', fontSize: 12, textDecoration: 'underline' }}>
+                                                    {showSchedule ? 'Cancel' : 'Schedule'}
+                                                </button>
+                                            </div>
+                                        </div>
+                                        {showSchedule && (
+                                            <div style={{ display: 'grid', gridTemplateColumns: '150px 1fr', gap: 10 }}>
+                                                <label>Sale price dates</label>
+                                                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                                                    <input type="datetime-local" className="adm-input" style={{ width: 'auto' }} value={form.data.sale_starts_at} onChange={(e) => form.setData('sale_starts_at', e.target.value)} />
+                                                    <input type="datetime-local" className="adm-input" style={{ width: 'auto' }} value={form.data.sale_ends_at} onChange={(e) => form.setData('sale_ends_at', e.target.value)} />
+                                                </div>
+                                            </div>
+                                        )}
+                                        <div style={{ display: 'grid', gridTemplateColumns: '150px 1fr', alignItems: 'center', gap: 10 }}>
+                                            <label>Tax status</label>
+                                            <select className="adm-select" style={{ maxWidth: 220 }} value={form.data.tax_status} onChange={(e) => form.setData('tax_status', e.target.value)}>
+                                                <option value="taxable">Taxable</option>
+                                                <option value="shipping">Shipping only</option>
+                                                <option value="none">None</option>
+                                            </select>
+                                        </div>
+                                        <div style={{ display: 'grid', gridTemplateColumns: '150px 1fr', alignItems: 'center', gap: 10 }}>
+                                            <label>Bangla Title</label>
+                                            <input className="adm-input" style={{ maxWidth: 320 }} value={form.data.title_bn} onChange={(e) => form.setData('title_bn', e.target.value)} />
+                                        </div>
+                                    </>
+                                )}
+
+                                {activeTab === 'inventory' && (
+                                    <>
+                                        <div style={{ display: 'grid', gridTemplateColumns: '150px 1fr', alignItems: 'center', gap: 10 }}>
+                                            <label>SKU</label>
+                                            <input className="adm-input" style={{ maxWidth: 240 }} value={form.data.sku} onChange={(e) => form.setData('sku', e.target.value)} />
+                                        </div>
+                                        <div style={{ display: 'grid', gridTemplateColumns: '150px 1fr', alignItems: 'center', gap: 10 }}>
+                                            <label>GTIN / UPC / EAN</label>
+                                            <input className="adm-input" style={{ maxWidth: 240 }} value={form.data.gtin} onChange={(e) => form.setData('gtin', e.target.value)} />
+                                        </div>
+                                        <div style={{ display: 'grid', gridTemplateColumns: '150px 1fr', alignItems: 'center', gap: 10 }}>
+                                            <label>Stock management</label>
+                                            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                                                <input type="checkbox" checked={form.data.manage_stock} onChange={(e) => form.setData('manage_stock', e.target.checked)} />
+                                                Track stock quantity for this product
+                                            </label>
+                                        </div>
+                                        {form.data.manage_stock ? (
+                                            <>
+                                                <div style={{ display: 'grid', gridTemplateColumns: '150px 1fr', alignItems: 'center', gap: 10 }}>
+                                                    <label>Quantity</label>
+                                                    <input type="number" className="adm-input" style={{ maxWidth: 120 }} value={form.data.stock_quantity} onChange={(e) => form.setData('stock_quantity', parseInt(e.target.value, 10) || 0)} />
+                                                </div>
+                                                <div style={{ display: 'grid', gridTemplateColumns: '150px 1fr', alignItems: 'center', gap: 10 }}>
+                                                    <label>Allow backorders?</label>
+                                                    <select className="adm-select" style={{ maxWidth: 220 }} value={form.data.backorders} onChange={(e) => form.setData('backorders', e.target.value)}>
+                                                        <option value="no">Do not allow</option>
+                                                        <option value="notify">Allow, but notify customer</option>
+                                                        <option value="yes">Allow</option>
+                                                    </select>
+                                                </div>
+                                                <div style={{ display: 'grid', gridTemplateColumns: '150px 1fr', alignItems: 'center', gap: 10 }}>
+                                                    <label>Low stock threshold</label>
+                                                    <input type="number" className="adm-input" style={{ maxWidth: 120 }} value={form.data.low_stock_threshold} onChange={(e) => form.setData('low_stock_threshold', parseInt(e.target.value, 10) || 0)} />
+                                                </div>
+                                            </>
+                                        ) : (
+                                            <div style={{ display: 'grid', gridTemplateColumns: '150px 1fr', alignItems: 'center', gap: 10 }}>
+                                                <label>Stock status</label>
+                                                <select className="adm-select" style={{ maxWidth: 220 }} value={form.data.stock_status} onChange={(e) => form.setData('stock_status', e.target.value)}>
+                                                    <option value="instock">In stock</option>
+                                                    <option value="outofstock">Out of stock</option>
+                                                    <option value="onbackorder">On backorder</option>
+                                                </select>
+                                            </div>
+                                        )}
+                                        <div style={{ display: 'grid', gridTemplateColumns: '150px 1fr', alignItems: 'center', gap: 10 }}>
+                                            <label>Sold individually</label>
+                                            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                                                <input type="checkbox" checked={form.data.sold_individually} onChange={(e) => form.setData('sold_individually', e.target.checked)} />
+                                                Limit purchases to 1 item per order
+                                            </label>
+                                        </div>
+                                    </>
+                                )}
+
+                                {activeTab === 'shipping' && (
+                                    <>
+                                        <div style={{ display: 'grid', gridTemplateColumns: '150px 1fr', alignItems: 'center', gap: 10 }}>
+                                            <label>Weight (grams)</label>
+                                            <input type="number" className="adm-input" style={{ maxWidth: 160 }} placeholder="e.g. 500 (= 0.5 kg)" value={form.data.weight_grams} onChange={(e) => form.setData('weight_grams', e.target.value)} />
+                                        </div>
+                                        <div style={{ display: 'grid', gridTemplateColumns: '150px 1fr', alignItems: 'center', gap: 10 }}>
+                                            <label>Dimensions (mm)</label>
+                                            <div style={{ display: 'flex', gap: 6 }}>
+                                                <input type="number" className="adm-input" placeholder="Length" style={{ width: 90 }} value={form.data.length_mm} onChange={(e) => form.setData('length_mm', e.target.value)} />
+                                                <input type="number" className="adm-input" placeholder="Width" style={{ width: 90 }} value={form.data.width_mm} onChange={(e) => form.setData('width_mm', e.target.value)} />
+                                                <input type="number" className="adm-input" placeholder="Height" style={{ width: 90 }} value={form.data.height_mm} onChange={(e) => form.setData('height_mm', e.target.value)} />
+                                            </div>
+                                        </div>
+                                        <div style={{ display: 'grid', gridTemplateColumns: '150px 1fr', alignItems: 'center', gap: 10 }}>
+                                            <label>Fabric / Fit / Care</label>
+                                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                                                <input className="adm-input" placeholder="Fabric" value={form.data.fabric} onChange={(e) => form.setData('fabric', e.target.value)} />
+                                                <input className="adm-input" placeholder="Fit" value={form.data.fit} onChange={(e) => form.setData('fit', e.target.value)} />
+                                                <input className="adm-input" style={{ gridColumn: '1 / -1' }} placeholder="Care instructions" value={form.data.care} onChange={(e) => form.setData('care', e.target.value)} />
+                                            </div>
+                                        </div>
+                                    </>
+                                )}
+
+                                {activeTab === 'attributes' && (
+                                    <div>
+                                        <p style={{ marginTop: 0, color: 'var(--adm-muted)' }}>Available global store attributes (Size, Color, etc.):</p>
+                                        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                                            {attributes.map((attr) => (
+                                                <div key={attr.id} style={{ border: '1px solid #DCDBE0', padding: 10, background: '#FAFAFA' }}>
+                                                    <strong>{attr.name}</strong> <span style={{ color: 'var(--adm-muted)', fontSize: 11 }}>({attr.terms?.length || 0} terms)</span>
+                                                    <div style={{ fontSize: 12, color: 'var(--adm-muted)', marginTop: 4 }}>
+                                                        {(attr.terms || []).map((t) => t.name).join(', ')}
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
+
+                                {activeTab === 'variations' && form.data.type === 'variable' && (
+                                    <div>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                                            <strong>Variations ({form.data.variants.length})</strong>
+                                            <button type="button" className="adm-btn adm-btn-secondary" onClick={addVariantRow}>+ Add variation</button>
+                                        </div>
+                                        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, maxHeight: 460, overflowY: 'auto' }}>
+                                            {form.data.variants.map((v, idx) => (
+                                                <div key={idx} style={{ border: '1px solid #DCDBE0', padding: 10, background: '#FAFAFA', display: 'grid', gridTemplateColumns: '52px repeat(auto-fit, minmax(110px, 1fr)) 32px', gap: 8, alignItems: 'center' }}>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setMediaModal({ variantIdx: idx })}
+                                                        style={{ width: 48, height: 48, padding: 0, border: '1px dashed #8C8F94', background: '#fff', cursor: 'pointer', overflow: 'hidden' }}
+                                                        title="Pick variation image"
+                                                    >
+                                                        {v.image_url ? <img src={v.image_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <ImageIcon size={16} color="#8C8F94" />}
+                                                    </button>
+                                                    <input className="adm-input" placeholder="Option (e.g. Ivory / M)" value={v.title || ''} onChange={(e) => updateVariant(idx, 'title', e.target.value)} />
+                                                    <input className="adm-input" placeholder="SKU" value={v.sku || ''} onChange={(e) => updateVariant(idx, 'sku', e.target.value)} />
+                                                    <input type="number" step="0.01" className="adm-input" placeholder="Regular ৳" value={v.regular_price || ''} onChange={(e) => updateVariant(idx, 'regular_price', e.target.value)} />
+                                                    <input type="number" step="0.01" className="adm-input" placeholder="Sale ৳" value={v.sale_price || ''} onChange={(e) => updateVariant(idx, 'sale_price', e.target.value)} />
+                                                    <input type="number" className="adm-input" placeholder="Qty" value={v.stock_quantity ?? 0} onChange={(e) => updateVariant(idx, 'stock_quantity', parseInt(e.target.value, 10) || 0)} />
+                                                    <button type="button" onClick={() => removeVariant(idx)} style={{ border: 0, background: 'none', color: 'var(--adm-danger)', cursor: 'pointer' }} title="Remove variation">
+                                                        <Trash2 size={14} />
+                                                    </button>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
+
+                                {activeTab === 'advanced' && (
+                                    <>
+                                        <div style={{ display: 'grid', gridTemplateColumns: '150px 1fr', gap: 10 }}>
+                                            <label>Purchase note</label>
+                                            <textarea className="adm-textarea" rows="2" value={form.data.purchase_note} onChange={(e) => form.setData('purchase_note', e.target.value)} />
+                                        </div>
+                                        <div style={{ display: 'grid', gridTemplateColumns: '150px 1fr', alignItems: 'center', gap: 10 }}>
+                                            <label>Menu order</label>
+                                            <input type="number" className="adm-input" style={{ maxWidth: 100 }} value={form.data.menu_order} onChange={(e) => form.setData('menu_order', parseInt(e.target.value, 10) || 0)} />
+                                        </div>
+                                    </>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Product short description */}
+                    <div className="adm-panel" style={{ marginBottom: 0 }}>
+                        <div className="adm-panel-head">Product short description</div>
+                        <div className="adm-panel-body">
+                            <textarea
+                                className="adm-textarea"
+                                rows="3"
+                                placeholder="Concise summary shown next to the product price..."
+                                value={form.data.short_description}
+                                onChange={(e) => form.setData('short_description', e.target.value)}
+                            />
+                        </div>
+                    </div>
                 </div>
 
-                <div>
-                    <div className="adm-panel">
+                {/* RIGHT SIDEBAR META BOXES (classic WordPress order) */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                    {/* Publish Box */}
+                    <div className="adm-panel" style={{ marginBottom: 0 }}>
                         <div className="adm-panel-head">Publish</div>
                         <div className="adm-panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                            <div>
-                                <label style={{ display: 'block', marginBottom: 4 }}>Status</label>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                <button type="submit" className="adm-btn adm-btn-secondary" onClick={() => form.setData('status', 'draft')}>Save Draft</button>
+                                {isEdit && (
+                                    <a href={`/products/${product.slug}`} target="_blank" rel="noreferrer" className="adm-btn adm-btn-secondary">
+                                        <ExternalLink size={12} /> Preview
+                                    </a>
+                                )}
+                            </div>
+                            <div style={{ fontSize: 12.5 }}>
+                                <label style={{ display: 'block', marginBottom: 4 }}>Status:</label>
                                 <select className="adm-select" value={form.data.status} onChange={(e) => form.setData('status', e.target.value)}>
                                     <option value="published">Published</option>
                                     <option value="draft">Draft</option>
@@ -181,61 +477,151 @@ export default function ProductEdit({ product, categories = [], mediaList = [] }
                                     <option value="private">Private</option>
                                 </select>
                             </div>
-                            <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                            <div style={{ fontSize: 12.5 }}>
+                                <label style={{ display: 'block', marginBottom: 4 }}>Catalog visibility:</label>
+                                <select className="adm-select" value={form.data.visibility} onChange={(e) => form.setData('visibility', e.target.value)}>
+                                    <option value="visible">Shop and search results</option>
+                                    <option value="catalog">Shop only</option>
+                                    <option value="search">Search results only</option>
+                                    <option value="hidden">Hidden</option>
+                                </select>
+                            </div>
+                            <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5 }}>
                                 <input type="checkbox" checked={form.data.is_featured} onChange={(e) => form.setData('is_featured', e.target.checked)} />
-                                Featured product
+                                This is a featured product
                             </label>
-                            <button type="submit" className="adm-btn" style={{ justifyContent: 'center' }} disabled={form.processing}>
-                                {isEdit ? 'Update Product' : 'Publish Product'}
-                            </button>
-                            {isEdit && (
-                                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
-                                    <Link href={`/products/${product.slug}`} target="_blank" style={{ color: 'var(--adm-accent)' }}>View on store ↗</Link>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 10, borderTop: '1px solid #DCDBE0' }}>
+                                {isEdit ? (
                                     <button
                                         type="button"
-                                        style={{ background: 'none', border: 0, color: 'var(--adm-danger)', cursor: 'pointer', padding: 0 }}
+                                        style={{ border: 0, background: 'none', color: 'var(--adm-danger)', cursor: 'pointer', fontSize: 12, padding: 0 }}
                                         onClick={() => { if (confirm('Move this product to Trash?')) router.delete(`/admin/products/${product.id}`); }}
                                     >
                                         Move to Trash
                                     </button>
-                                </div>
-                            )}
+                                ) : <span />}
+                                <button type="submit" className="adm-btn" disabled={form.processing}>
+                                    {isEdit ? 'Update' : 'Publish'}
+                                </button>
+                            </div>
                         </div>
                     </div>
 
-                    <div className="adm-panel">
-                        <div className="adm-panel-head">Product Categories</div>
-                        <div className="adm-panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    {/* Product Categories */}
+                    <div className="adm-panel" style={{ marginBottom: 0 }}>
+                        <div className="adm-panel-head">
+                            <span>Product categories</span>
+                            <Link href="/admin/products/categories" style={{ color: '#2271B1', fontWeight: 400, fontSize: 11 }}>Manage</Link>
+                        </div>
+                        <div className="adm-panel-body" style={{ maxHeight: 200, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 6 }}>
                             {categories.map((c) => (
-                                <label key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                                    <input
-                                        type="checkbox"
-                                        checked={form.data.category_ids.includes(c.id)}
-                                        onChange={() => toggleCategory(c.id)}
-                                    />
+                                <label key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 6, paddingLeft: c.parent_id ? 16 : 0, fontSize: 12.5 }}>
+                                    <input type="checkbox" checked={form.data.category_ids.includes(c.id)} onChange={() => toggleCategory(c.id)} />
                                     {c.name}
                                 </label>
                             ))}
                         </div>
                     </div>
 
-                    <div className="adm-panel">
-                        <div className="adm-panel-head">Featured Image</div>
+                    {/* Product Tags */}
+                    <div className="adm-panel" style={{ marginBottom: 0 }}>
+                        <div className="adm-panel-head">Product tags</div>
                         <div className="adm-panel-body">
-                            <select
-                                className="adm-select"
-                                value={form.data.featured_media_id || ''}
-                                onChange={(e) => form.setData('featured_media_id', e.target.value ? parseInt(e.target.value, 10) : null)}
-                            >
-                                <option value="">None</option>
-                                {mediaList.map((m) => (
-                                    <option key={m.id} value={m.id}>{m.filename}</option>
-                                ))}
-                            </select>
+                            <input className="adm-input" placeholder="e.g. Festive, Cotton, Eid" value={form.data.tags_text} onChange={(e) => form.setData('tags_text', e.target.value)} />
+                            <div style={{ fontSize: 11, color: 'var(--adm-muted)', marginTop: 4 }}>Separate tags with commas</div>
+                        </div>
+                    </div>
+
+                    {/* Brand */}
+                    {brands.length > 0 && (
+                        <div className="adm-panel" style={{ marginBottom: 0 }}>
+                            <div className="adm-panel-head">Product brand</div>
+                            <div className="adm-panel-body">
+                                <select className="adm-select" value={form.data.brand_id} onChange={(e) => form.setData('brand_id', e.target.value)}>
+                                    <option value="">None</option>
+                                    {brands.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+                                </select>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Product Image (Featured) */}
+                    <div className="adm-panel" style={{ marginBottom: 0 }}>
+                        <div className="adm-panel-head">Product image</div>
+                        <div className="adm-panel-body">
+                            {featuredPreview ? (
+                                <div style={{ marginBottom: 8 }}>
+                                    <img src={featuredPreview} alt="" style={{ width: '100%', aspectRatio: '3 / 4', objectFit: 'cover', border: '1px solid #ddd' }} />
+                                </div>
+                            ) : null}
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                <button type="button" onClick={() => setMediaModal('featured')} style={{ border: 0, background: 'none', color: '#2271B1', textDecoration: 'underline', cursor: 'pointer', padding: 0, fontSize: 12.5 }}>
+                                    {featuredPreview ? 'Replace product image' : 'Set product image'}
+                                </button>
+                                {featuredPreview && (
+                                    <button
+                                        type="button"
+                                        onClick={() => { form.setData('featured_media_id', null); setFeaturedPreview(''); }}
+                                        style={{ border: 0, background: 'none', color: 'var(--adm-danger)', cursor: 'pointer', fontSize: 12, padding: 0 }}
+                                    >
+                                        Remove
+                                    </button>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Product Gallery */}
+                    <div className="adm-panel" style={{ marginBottom: 0 }}>
+                        <div className="adm-panel-head">Product gallery</div>
+                        <div className="adm-panel-body">
+                            {galleryItems.length > 0 && (
+                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, marginBottom: 10 }}>
+                                    {galleryItems.map((g) => (
+                                        <div key={g.id} style={{ position: 'relative', aspectRatio: '1 / 1', border: '1px solid #ddd', overflow: 'hidden' }}>
+                                            <img src={g.url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                                            <button
+                                                type="button"
+                                                onClick={() => removeGalleryItem(g.id)}
+                                                style={{ position: 'absolute', top: 2, right: 2, width: 18, height: 18, border: 0, borderRadius: '50%', background: 'rgba(0,0,0,0.65)', color: '#fff', cursor: 'pointer', fontSize: 11, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}
+                                            >
+                                                ×
+                                            </button>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                            <button type="button" onClick={() => setMediaModal('gallery')} style={{ border: 0, background: 'none', color: '#2271B1', textDecoration: 'underline', cursor: 'pointer', padding: 0, fontSize: 12.5 }}>
+                                Add product gallery images
+                            </button>
                         </div>
                     </div>
                 </div>
             </form>
+
+            {/* Media Library Picker Modal */}
+            {mediaModal && (
+                <div className="adm-modal-backdrop" onClick={() => setMediaModal(null)}>
+                    <div className="adm-modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 820 }}>
+                        <div className="adm-modal-head">
+                            <span>
+                                {mediaModal === 'featured' ? 'Set product image' : mediaModal === 'gallery' ? 'Add to product gallery' : 'Choose variation image'}
+                            </span>
+                            <button type="button" onClick={() => setMediaModal(null)} style={{ border: 0, background: 'none', cursor: 'pointer' }}><X size={18} /></button>
+                        </div>
+                        <div style={{ padding: 16, overflowY: 'auto', maxHeight: '72vh' }}>
+                            <div className="adm-media-grid">
+                                {mediaList.map((m) => (
+                                    <button key={m.id} type="button" className="adm-media-tile" onClick={() => pickMedia(m)}>
+                                        <img src={m.url} alt={m.alt_text} loading="lazy" />
+                                        <span className="adm-media-tile-label">{m.filename}</span>
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
         </AdminLayout>
     );
 }
