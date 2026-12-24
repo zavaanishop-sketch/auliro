@@ -1,188 +1,286 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Head, router, useForm } from '@inertiajs/react';
 import AdminLayout from '../../../Layouts/AdminLayout';
 
 const slugify = (s) =>
     (s || '').toLowerCase().trim().replace(/[^a-z0-9\s-]/g, '').replace(/\s+/g, '-').replace(/-+/g, '-');
 
-function TermRow({ attr, term }) {
-    const [color, setColor] = useState(term.swatch_value || '#141716');
-    const [name, setName] = useState(term.name);
-    const [editing, setEditing] = useState(false);
+const TYPE_LABELS = {
+    button: 'Button / Label',
+    color: 'Color',
+    select: 'Select',
+};
 
-    const save = (nextColor = color, nextName = name) => {
-        router.put(`/admin/products/attributes/${attr.id}/terms/${term.id}`, {
-            name: nextName,
-            slug: term.slug,
-            swatch_value: nextColor,
-        }, {
-            preserveScroll: true,
-            onSuccess: () => setEditing(false),
-        });
-    };
+const fieldLabel = {
+    display: 'block',
+    fontSize: 12.5,
+    fontWeight: 600,
+    color: '#1d2327',
+    marginBottom: 4,
+};
 
-    if (attr.type === 'color') {
-        return (
-            <div
-                style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 7,
-                    padding: '4px 8px',
-                    border: '1px solid #C3C4C7',
-                    background: '#fff',
-                    borderRadius: 4,
-                    fontSize: 12,
-                }}
-            >
-                <input
-                    type="color"
-                    value={color}
-                    onChange={(e) => {
-                        setColor(e.target.value);
-                        save(e.target.value, name);
-                    }}
-                    title={`Pick color for ${term.name}`}
-                    style={{ width: 22, height: 22, padding: 0, border: '1px solid rgba(0,0,0,0.2)', borderRadius: '50%', cursor: 'pointer', background: 'none' }}
-                />
-                {editing ? (
-                    <input
-                        className="adm-input"
-                        style={{ width: 95, padding: '2px 5px', fontSize: 12 }}
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
-                        onBlur={() => save(color, name)}
-                        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); save(color, name); } }}
-                        autoFocus
-                    />
-                ) : (
-                    <button
-                        type="button"
-                        onClick={() => setEditing(true)}
-                        style={{ border: 0, background: 'none', cursor: 'pointer', padding: 0, fontSize: 12, color: '#1d2327', fontWeight: 500 }}
-                        title="Click to rename"
-                    >
-                        {term.name}
-                    </button>
-                )}
-                <code style={{ fontSize: 10.5, color: '#646970' }}>{color.toUpperCase()}</code>
-                <button
-                    type="button"
-                    onClick={() => router.delete(`/admin/products/attributes/${attr.id}/terms/${term.id}`, { preserveScroll: true })}
-                    style={{ border: 0, background: 'none', color: 'var(--adm-danger)', cursor: 'pointer', padding: 0, fontWeight: 700, fontSize: 14, lineHeight: 1 }}
-                    title="Delete term"
-                >
-                    ×
-                </button>
-            </div>
-        );
-    }
+const fieldDesc = {
+    display: 'block',
+    fontSize: 11.5,
+    color: '#646970',
+    marginTop: 4,
+    lineHeight: 1.4,
+    fontStyle: 'italic',
+};
 
-    return (
-        <span
-            style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '4px 10px',
-                border: '1px solid #C3C4C7',
-                background: '#F6F7F7',
-                borderRadius: 3,
-                fontSize: 12,
-            }}
-        >
-            <span>{term.name}</span>
-            <button
-                type="button"
-                onClick={() => router.delete(`/admin/products/attributes/${attr.id}/terms/${term.id}`, { preserveScroll: true })}
-                style={{ border: 0, background: 'none', color: 'var(--adm-danger)', cursor: 'pointer', padding: 0, fontWeight: 700 }}
-                title="Delete term"
-            >
-                ×
-            </button>
-        </span>
-    );
-}
+function ConfigureTermsView({ attr, onBack }) {
+    const [editingTerm, setEditingTerm] = useState(null);
+    const isColor = attr.type === 'color';
 
-function TermManager({ attr }) {
-    const termForm = useForm({
+    const form = useForm({
         name: '',
         slug: '',
-        swatch_value: '#0B5D43',
+        swatch_value: '#004D40',
     });
 
-    const addTerm = (e) => {
+    const reset = () => {
+        setEditingTerm(null);
+        form.setData({ name: '', slug: '', swatch_value: '#004D40' });
+        form.clearErrors();
+    };
+
+    const startEdit = (term) => {
+        setEditingTerm(term);
+        form.setData({
+            name: term.name,
+            slug: term.slug,
+            swatch_value: term.swatch_value || '#004D40',
+        });
+    };
+
+    const submit = (e) => {
         e.preventDefault();
-        termForm.post(`/admin/products/attributes/${attr.id}/terms`, {
+        if (editingTerm) {
+            form.put(`/admin/products/attributes/${attr.id}/terms/${editingTerm.id}`, {
+                preserveScroll: true,
+                onSuccess: reset,
+            });
+        } else {
+            form.post(`/admin/products/attributes/${attr.id}/terms`, {
+                preserveScroll: true,
+                onSuccess: reset,
+            });
+        }
+    };
+
+    const removeTerm = (term) => {
+        if (!confirm(`Delete "${term.name}" from ${attr.name}?`)) return;
+        router.delete(`/admin/products/attributes/${attr.id}/terms/${term.id}`, {
             preserveScroll: true,
-            onSuccess: () => termForm.reset('name', 'slug'),
+            onSuccess: () => {
+                if (editingTerm?.id === term.id) reset();
+            },
         });
     };
 
     return (
-        <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid #DCDBE0' }}>
-            {attr.type === 'color' && (
-                <div style={{ fontSize: 11.5, color: '#646970', marginBottom: 8 }}>
-                    Tip: Click any color circle below to change its swatch color directly — no need to delete terms.
-                </div>
-            )}
-
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7, marginBottom: 12 }}>
-                {attr.terms.length === 0 ? (
-                    <span style={{ fontSize: 12, color: 'var(--adm-muted)' }}>No terms yet. Add your first term below.</span>
-                ) : attr.terms.map((t) => (
-                    <TermRow key={t.id} attr={attr} term={t} />
-                ))}
+        <div>
+            <div style={{ marginBottom: 14, display: 'flex', alignItems: 'center', gap: 10, fontSize: 13 }}>
+                <button
+                    type="button"
+                    onClick={onBack}
+                    style={{ border: 0, background: 'none', color: '#2271b1', cursor: 'pointer', padding: 0, fontSize: 13 }}
+                >
+                    ← Back to Attributes
+                </button>
+                <span style={{ color: '#c3c4c7' }}>|</span>
+                <span style={{ color: '#50575e' }}>
+                    Attribute: <strong style={{ color: '#1d2327' }}>{attr.name}</strong> ({TYPE_LABELS[attr.type] || attr.type})
+                </span>
             </div>
 
-            <form onSubmit={addTerm} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-                <input
-                    className="adm-input"
-                    style={{ width: 180 }}
-                    placeholder={attr.type === 'color' ? 'e.g. Emerald Green' : 'e.g. XXL or 8-9Y'}
-                    value={termForm.data.name}
-                    onChange={(e) => termForm.setData({ ...termForm.data, name: e.target.value, slug: slugify(e.target.value) })}
-                    required
-                />
-                {attr.type === 'color' && (
-                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(280px, 340px) minmax(0, 1fr)', gap: 22, alignItems: 'start' }}>
+                {/* Left Column: Add / Edit Term */}
+                <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                    <h2 style={{ fontSize: 14, fontWeight: 600, margin: 0, color: '#1d2327' }}>
+                        {editingTerm ? `Edit ${attr.name}: ${editingTerm.name}` : `Add new ${attr.name}`}
+                    </h2>
+
+                    <div>
+                        <label htmlFor="term-name" style={fieldLabel}>Name</label>
                         <input
-                            type="color"
-                            value={termForm.data.swatch_value}
-                            onChange={(e) => termForm.setData('swatch_value', e.target.value)}
-                            style={{ width: 38, height: 34, padding: 2, border: '1px solid #8C8F94', background: '#fff', cursor: 'pointer', borderRadius: 3 }}
-                            title="Pick color swatch"
-                        />
-                        <input
+                            id="term-name"
                             className="adm-input"
-                            style={{ width: 88, fontFamily: 'monospace', fontSize: 12 }}
-                            value={termForm.data.swatch_value}
-                            onChange={(e) => termForm.setData('swatch_value', e.target.value)}
-                            placeholder="#000000"
+                            value={form.data.name}
+                            onChange={(e) => {
+                                const name = e.target.value;
+                                form.setData({ ...form.data, name, slug: editingTerm ? form.data.slug : slugify(name) });
+                            }}
+                            required
                         />
+                        <span style={fieldDesc}>The name is how it appears on your site.</span>
+                        {form.errors.name && <span style={{ color: 'var(--adm-danger)', fontSize: 11.5 }}>{form.errors.name}</span>}
                     </div>
-                )}
-                <button type="submit" className="adm-btn adm-btn-secondary" disabled={termForm.processing}>
-                    + Add {attr.name}
-                </button>
-            </form>
+
+                    <div>
+                        <label htmlFor="term-slug" style={fieldLabel}>Slug</label>
+                        <input
+                            id="term-slug"
+                            className="adm-input"
+                            value={form.data.slug}
+                            onChange={(e) => form.setData('slug', e.target.value)}
+                        />
+                        <span style={fieldDesc}>The &ldquo;slug&rdquo; is the URL-friendly version of the name.</span>
+                    </div>
+
+                    {isColor && (
+                        <div>
+                            <label htmlFor="term-color" style={fieldLabel}>Color</label>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                <input
+                                    id="term-color"
+                                    type="color"
+                                    value={form.data.swatch_value}
+                                    onChange={(e) => form.setData('swatch_value', e.target.value)}
+                                    style={{
+                                        width: 44,
+                                        height: 34,
+                                        padding: 2,
+                                        border: '1px solid #8c8f94',
+                                        borderRadius: 3,
+                                        background: '#fff',
+                                        cursor: 'pointer',
+                                    }}
+                                />
+                                <input
+                                    className="adm-input"
+                                    style={{ width: 110, fontFamily: 'monospace', fontSize: 12.5 }}
+                                    value={form.data.swatch_value}
+                                    onChange={(e) => form.setData('swatch_value', e.target.value)}
+                                    placeholder="#004D40"
+                                />
+                            </div>
+                            <span style={fieldDesc}>Choose the exact swatch color displayed on product pages.</span>
+                        </div>
+                    )}
+
+                    <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                        <button type="submit" className="adm-btn" disabled={form.processing}>
+                            {editingTerm ? 'Update' : `Add new ${attr.name}`}
+                        </button>
+                        {editingTerm && (
+                            <button type="button" className="adm-btn adm-btn-secondary" onClick={reset}>
+                                Cancel
+                            </button>
+                        )}
+                    </div>
+                </form>
+
+                {/* Right Column: Classic WP Terms List Table */}
+                <div style={{ background: '#fff', border: '1px solid #c3c4c7', boxShadow: '0 1px 1px rgba(0,0,0,0.04)' }}>
+                    <table className="adm-table" style={{ margin: 0 }}>
+                        <thead>
+                            <tr>
+                                {isColor && <th style={{ width: 64 }}>Color</th>}
+                                <th>Name</th>
+                                <th style={{ width: '32%' }}>Slug</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {attr.terms.length === 0 ? (
+                                <tr>
+                                    <td colSpan={isColor ? 3 : 2} style={{ textAlign: 'center', color: '#646970', padding: 24 }}>
+                                        No {attr.name.toLowerCase()} terms found.
+                                    </td>
+                                </tr>
+                            ) : attr.terms.map((t) => (
+                                <tr key={t.id}>
+                                    {isColor && (
+                                        <td>
+                                            <input
+                                                type="color"
+                                                value={t.swatch_value || '#141716'}
+                                                onChange={(e) => {
+                                                    router.put(`/admin/products/attributes/${attr.id}/terms/${t.id}`, {
+                                                        name: t.name,
+                                                        slug: t.slug,
+                                                        swatch_value: e.target.value,
+                                                    }, { preserveScroll: true });
+                                                }}
+                                                title={`Change color for ${t.name}`}
+                                                style={{
+                                                    width: 28,
+                                                    height: 28,
+                                                    padding: 0,
+                                                    border: '1px solid rgba(0,0,0,0.2)',
+                                                    borderRadius: 3,
+                                                    cursor: 'pointer',
+                                                    background: 'none',
+                                                }}
+                                            />
+                                        </td>
+                                    )}
+                                    <td>
+                                        <strong>
+                                            <button
+                                                type="button"
+                                                onClick={() => startEdit(t)}
+                                                style={{ border: 0, background: 'none', color: '#2271b1', fontWeight: 600, cursor: 'pointer', padding: 0, fontSize: 13 }}
+                                            >
+                                                {t.name}
+                                            </button>
+                                        </strong>
+                                        <div style={{ fontSize: 11.5, marginTop: 3, display: 'flex', gap: 6, color: '#a7aaad' }}>
+                                            <button
+                                                type="button"
+                                                onClick={() => startEdit(t)}
+                                                style={{ border: 0, background: 'none', color: '#2271b1', cursor: 'pointer', padding: 0, fontSize: 11.5 }}
+                                            >
+                                                Edit
+                                            </button>
+                                            <span>|</span>
+                                            <button
+                                                type="button"
+                                                onClick={() => removeTerm(t)}
+                                                style={{ border: 0, background: 'none', color: '#b32d2e', cursor: 'pointer', padding: 0, fontSize: 11.5 }}
+                                            >
+                                                Delete
+                                            </button>
+                                        </div>
+                                    </td>
+                                    <td style={{ fontSize: 12.5, color: '#50575e' }}>
+                                        {t.slug}
+                                        {isColor && t.swatch_value && (
+                                            <div style={{ fontSize: 11, color: '#646970', fontFamily: 'monospace' }}>
+                                                {t.swatch_value.toUpperCase()}
+                                            </div>
+                                        )}
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
         </div>
     );
 }
 
 export default function ProductAttributes({ attributes = [] }) {
-    const [openId, setOpenId] = useState(attributes[0]?.id ?? null);
+    const [configureId, setConfigureId] = useState(null);
     const [editingAttr, setEditingAttr] = useState(null);
-    const form = useForm({ name: '', slug: '', type: 'button' });
+    const form = useForm({ name: '', slug: '', type: 'select' });
+
+    const activeAttr = useMemo(
+        () => attributes.find((a) => a.id === configureId) || null,
+        [attributes, configureId],
+    );
 
     const startEdit = (attr) => {
         setEditingAttr(attr);
         form.setData({ name: attr.name, slug: attr.slug, type: attr.type });
+        form.clearErrors();
     };
 
     const resetForm = () => {
         setEditingAttr(null);
-        form.setData({ name: '', slug: '', type: 'button' });
+        form.setData({ name: '', slug: '', type: 'select' });
+        form.clearErrors();
     };
 
     const submit = (e) => {
@@ -195,121 +293,175 @@ export default function ProductAttributes({ attributes = [] }) {
         } else {
             form.post('/admin/products/attributes', {
                 preserveScroll: true,
-                onSuccess: () => form.reset('name', 'slug'),
+                onSuccess: resetForm,
             });
         }
     };
 
+    const removeAttr = (attr) => {
+        if (!confirm(`Are you sure you want to delete "${attr.name}"? All its terms will also be removed.`)) return;
+        router.delete(`/admin/products/attributes/${attr.id}`, {
+            preserveScroll: true,
+            onSuccess: () => {
+                if (editingAttr?.id === attr.id) resetForm();
+            },
+        });
+    };
+
     return (
-        <AdminLayout title="Product Attributes">
+        <AdminLayout title={activeAttr ? `Product ${activeAttr.name}` : 'Attributes'}>
             <Head title="Attributes — Auliro Admin" />
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(280px, 340px) minmax(0, 1fr)', gap: 20, alignItems: 'start' }}>
-                {/* Left: Add / Edit Attribute */}
-                <div className="adm-panel">
-                    <div className="adm-panel-head" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <span>{editingAttr ? `Edit: ${editingAttr.name}` : 'Add new attribute'}</span>
-                        {editingAttr && (
-                            <button type="button" onClick={resetForm} style={{ border: 0, background: 'none', color: '#2271b1', cursor: 'pointer', fontSize: 12 }}>
-                                Cancel
-                            </button>
-                        )}
-                    </div>
-                    <form className="adm-panel-body" onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                        <div>
-                            <label style={{ display: 'block', fontWeight: 600, marginBottom: 4 }}>Name *</label>
-                            <input
-                                className="adm-input"
-                                placeholder="e.g. Size, Color, Fabric, Age"
-                                value={form.data.name}
-                                onChange={(e) => form.setData({ ...form.data, name: e.target.value, slug: editingAttr ? form.data.slug : slugify(e.target.value) })}
-                                required
-                            />
-                        </div>
-                        <div>
-                            <label style={{ display: 'block', fontWeight: 600, marginBottom: 4 }}>Slug</label>
-                            <input
-                                className="adm-input"
-                                placeholder="e.g. size, color, fabric"
-                                value={form.data.slug}
-                                onChange={(e) => form.setData('slug', e.target.value)}
-                            />
-                        </div>
-                        <div>
-                            <label style={{ display: 'block', fontWeight: 600, marginBottom: 4 }}>Type</label>
-                            <select className="adm-select" value={form.data.type} onChange={(e) => form.setData('type', e.target.value)}>
-                                <option value="button">Button / Label (Size, Age, Fabric)</option>
-                                <option value="color">Color Swatch (Show real color circle)</option>
-                                <option value="select">Dropdown Select</option>
-                            </select>
-                            <div style={{ fontSize: 11.5, color: '#646970', marginTop: 4 }}>
-                                Select <strong>Color Swatch</strong> to display real color circles directly on your product page and cards.
-                            </div>
-                        </div>
-                        <button type="submit" className="adm-btn" style={{ justifyContent: 'center' }} disabled={form.processing}>
-                            {editingAttr ? 'Update attribute' : 'Add attribute'}
-                        </button>
-                    </form>
-                </div>
+            {activeAttr ? (
+                <ConfigureTermsView attr={activeAttr} onBack={() => setConfigureId(null)} />
+            ) : (
+                <div>
+                    <p style={{ fontSize: 13, color: '#50575e', margin: '0 0 18px', maxWidth: 820 }}>
+                        Attributes let you define extra product data, such as size or color. You can use these attributes in the shop sidebar using the &ldquo;layered nav&rdquo; widgets.
+                    </p>
 
-                {/* Right: Attributes List + Term Manager */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                    {attributes.map((attr) => (
-                        <div key={attr.id} className="adm-panel" style={{ marginBottom: 0 }}>
-                            <div className="adm-panel-head">
-                                <div>
-                                    <strong>{attr.name}</strong>{' '}
-                                    <span className="adm-pill adm-pill-blue" style={{ marginLeft: 6 }}>{attr.type}</span>
-                                    <span style={{ color: 'var(--adm-muted)', fontWeight: 400, marginLeft: 8, fontSize: 12 }}>
-                                        slug: <code>{attr.slug}</code> · {attr.terms.length} terms
-                                    </span>
-                                </div>
-                                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                                    <button
-                                        type="button"
-                                        className="adm-btn adm-btn-secondary"
-                                        style={{ padding: '4px 10px', fontSize: 12 }}
-                                        onClick={() => startEdit(attr)}
-                                    >
-                                        Edit
-                                    </button>
-                                    <button
-                                        type="button"
-                                        className="adm-btn adm-btn-secondary"
-                                        style={{ padding: '4px 10px', fontSize: 12 }}
-                                        onClick={() => setOpenId(openId === attr.id ? null : attr.id)}
-                                    >
-                                        {openId === attr.id ? 'Hide terms' : 'Configure terms'}
-                                    </button>
-                                    <button
-                                        type="button"
-                                        className="adm-btn adm-btn-danger"
-                                        style={{ padding: '4px 8px', fontSize: 12 }}
-                                        onClick={() => { if (confirm(`Delete attribute "${attr.name}" and all its terms?`)) router.delete(`/admin/products/attributes/${attr.id}`); }}
-                                    >
-                                        Delete
-                                    </button>
-                                </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(280px, 340px) minmax(0, 1fr)', gap: 22, alignItems: 'start' }}>
+                        {/* Left Column: Add new attribute */}
+                        <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                            <h2 style={{ fontSize: 14, fontWeight: 600, margin: 0, color: '#1d2327' }}>
+                                {editingAttr ? `Edit attribute: ${editingAttr.name}` : 'Add new attribute'}
+                            </h2>
+
+                            <div>
+                                <label htmlFor="attr-name" style={fieldLabel}>Name</label>
+                                <input
+                                    id="attr-name"
+                                    className="adm-input"
+                                    value={form.data.name}
+                                    onChange={(e) => {
+                                        const name = e.target.value;
+                                        form.setData({ ...form.data, name, slug: editingAttr ? form.data.slug : slugify(name) });
+                                    }}
+                                    required
+                                />
+                                <span style={fieldDesc}>Name for the attribute (shown on the front-end).</span>
+                                {form.errors.name && <span style={{ color: 'var(--adm-danger)', fontSize: 11.5 }}>{form.errors.name}</span>}
                             </div>
-                            <div className="adm-panel-body" style={{ paddingTop: 10 }}>
-                                <div style={{ fontSize: 12, color: 'var(--adm-muted)', display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
-                                    {attr.terms.length > 0 ? (
-                                        attr.type === 'color' ? (
-                                            attr.terms.map((t) => (
-                                                <span key={t.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                                                    <span style={{ width: 13, height: 13, borderRadius: '50%', background: t.swatch_value || '#141716', border: '1px solid rgba(0,0,0,0.2)' }} />
-                                                    <span>{t.name}</span>
-                                                </span>
-                                            ))
-                                        ) : attr.terms.map((t) => t.name).join(', ')
-                                    ) : 'No terms configured'}
-                                </div>
-                                {openId === attr.id && <TermManager attr={attr} />}
+
+                            <div>
+                                <label htmlFor="attr-slug" style={fieldLabel}>Slug</label>
+                                <input
+                                    id="attr-slug"
+                                    className="adm-input"
+                                    value={form.data.slug}
+                                    onChange={(e) => form.setData('slug', e.target.value)}
+                                />
+                                <span style={fieldDesc}>Unique slug/reference for the attribute; must be no more than 28 characters.</span>
                             </div>
+
+                            <div>
+                                <label htmlFor="attr-type" style={fieldLabel}>Type</label>
+                                <select
+                                    id="attr-type"
+                                    className="adm-select"
+                                    value={form.data.type}
+                                    onChange={(e) => form.setData('type', e.target.value)}
+                                >
+                                    <option value="select">Select</option>
+                                    <option value="color">Color</option>
+                                    <option value="button">Button / Label</option>
+                                </select>
+                                <span style={fieldDesc}>Determines how this attribute&apos;s values are displayed. Choose <strong>Color</strong> to show real color swatches.</span>
+                            </div>
+
+                            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                                <button type="submit" className="adm-btn" disabled={form.processing}>
+                                    {editingAttr ? 'Update attribute' : 'Add attribute'}
+                                </button>
+                                {editingAttr && (
+                                    <button type="button" className="adm-btn adm-btn-secondary" onClick={resetForm}>
+                                        Cancel
+                                    </button>
+                                )}
+                            </div>
+                        </form>
+
+                        {/* Right Column: Classic WooCommerce Attributes WP List Table */}
+                        <div style={{ background: '#fff', border: '1px solid #c3c4c7', boxShadow: '0 1px 1px rgba(0,0,0,0.04)' }}>
+                            <table className="adm-table" style={{ margin: 0 }}>
+                                <thead>
+                                    <tr>
+                                        <th style={{ width: '24%' }}>Name</th>
+                                        <th style={{ width: '18%' }}>Slug</th>
+                                        <th style={{ width: '14%' }}>Type</th>
+                                        <th>Terms</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {attributes.length === 0 ? (
+                                        <tr>
+                                            <td colSpan="4" style={{ textAlign: 'center', color: '#646970', padding: 24 }}>
+                                                No attributes currently exist.
+                                            </td>
+                                        </tr>
+                                    ) : attributes.map((attr) => (
+                                        <tr key={attr.id}>
+                                            <td>
+                                                <strong>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => startEdit(attr)}
+                                                        style={{ border: 0, background: 'none', color: '#2271b1', fontWeight: 600, cursor: 'pointer', padding: 0, fontSize: 13 }}
+                                                    >
+                                                        {attr.name}
+                                                    </button>
+                                                </strong>
+                                                <div style={{ fontSize: 11.5, marginTop: 3, display: 'flex', gap: 6, color: '#a7aaad' }}>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => startEdit(attr)}
+                                                        style={{ border: 0, background: 'none', color: '#2271b1', cursor: 'pointer', padding: 0, fontSize: 11.5 }}
+                                                    >
+                                                        Edit
+                                                    </button>
+                                                    <span>|</span>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => removeAttr(attr)}
+                                                        style={{ border: 0, background: 'none', color: '#b32d2e', cursor: 'pointer', padding: 0, fontSize: 11.5 }}
+                                                    >
+                                                        Delete
+                                                    </button>
+                                                </div>
+                                            </td>
+                                            <td style={{ fontSize: 12.5, color: '#50575e' }}>{attr.slug}</td>
+                                            <td style={{ fontSize: 12.5, color: '#50575e' }}>{TYPE_LABELS[attr.type] || attr.type}</td>
+                                            <td style={{ fontSize: 12.5, color: '#50575e' }}>
+                                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', marginBottom: 4 }}>
+                                                    {attr.terms.length === 0 ? (
+                                                        <span style={{ color: '#8c8f94' }}>—</span>
+                                                    ) : attr.type === 'color' ? (
+                                                        attr.terms.map((t) => (
+                                                            <span key={t.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                                                                <span style={{ width: 11, height: 11, borderRadius: 2, background: t.swatch_value || '#141716', border: '1px solid rgba(0,0,0,0.2)', display: 'inline-block' }} />
+                                                                <span>{t.name}</span>
+                                                            </span>
+                                                        ))
+                                                    ) : (
+                                                        <span>{attr.terms.map((t) => t.name).join(', ')}</span>
+                                                    )}
+                                                </div>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setConfigureId(attr.id)}
+                                                    style={{ border: 0, background: 'none', color: '#2271b1', cursor: 'pointer', padding: 0, fontSize: 12 }}
+                                                >
+                                                    Configure terms
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
                         </div>
-                    ))}
+                    </div>
                 </div>
-            </div>
+            )}
         </AdminLayout>
     );
 }
