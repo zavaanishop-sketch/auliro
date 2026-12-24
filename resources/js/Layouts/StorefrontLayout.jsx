@@ -137,9 +137,9 @@ export default function StorefrontLayout({ children }) {
                             </div>
                         </div>
                     </div>
-                    <div style={{ paddingTop: 16, display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, fontSize: 12 }}>
-                        <span>© {new Date().getFullYear()} {store?.name || 'Auliro'}. Demo store — Bangladesh Commerce.</span>
-                        <span>Cash on Delivery nationwide · Prices in BDT (৳)</span>
+                    <div style={{ paddingTop: 18, display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, fontSize: 11, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#8F877D' }}>
+                        <span>© {new Date().getFullYear()} {store?.name || 'Auliro'} Atelier · Dhaka</span>
+                        <span>Complimentary Care · Nationwide COD · BDT (৳)</span>
                     </div>
                 </div>
             </footer>

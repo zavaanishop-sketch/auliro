@@ -68,9 +68,10 @@ export default function Product({ product, related = [] }) {
                         )}
                     </div>
 
-                    <div>
-                        <div className="sf-eyebrow">{product.brand?.name || 'Auliro Studio'}</div>
-                        <h1 className="sf-h2" style={{ fontSize: 34, marginBottom: 6 }}>{product.title}</h1>
+                    <div style={{ position: 'sticky', top: 108, alignSelf: 'start' }}>
+                        <div className="sf-eyebrow">{product.brand?.name || 'Auliro Atelier'}</div>
+                        <h1 className="sf-h1" style={{ fontSize: 'clamp(30px, 3vw, 42px)', marginBottom: 6 }}>{product.title}</h1>
+                        <div className="sf-brass-rule-left" style={{ marginTop: 12, marginBottom: 14 }} />
                         {product.title_bn && (
                             <div style={{ color: 'var(--sf-muted)', marginBottom: 12, fontSize: 14 }}>{product.title_bn}</div>
                         )}
