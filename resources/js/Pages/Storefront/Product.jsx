@@ -1,8 +1,288 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { ChevronLeft, ChevronRight, MessageCircle, PhoneCall, RefreshCw, Ruler, Truck } from 'lucide-react';
+import { ChevronLeft, ChevronRight, MessageCircle, PhoneCall, RefreshCw, Ruler, Truck, X } from 'lucide-react';
 import StorefrontLayout from '../../Layouts/StorefrontLayout';
 import ProductCard from '../../Components/ProductCard';
+
+const DEFAULT_SIZE_GUIDE = [
+    { size: 'M', chest: 42.5, length: 27.6, sleeve: 23.6, shoulder: 16.5, armhole: 8.7 },
+    { size: 'L', chest: 44.1, length: 28.3, sleeve: 24.0, shoulder: 17.3, armhole: 9.1 },
+    { size: 'XL', chest: 45.7, length: 29.1, sleeve: 24.4, shoulder: 18.1, armhole: 9.4 },
+    { size: '2XL', chest: 47.2, length: 29.9, sleeve: 24.8, shoulder: 18.9, armhole: 9.8 },
+];
+
+function SizeGuideModal({ open, onClose, product, storeName, whatsappPhone }) {
+    const [unit, setUnit] = useState('in');
+
+    useEffect(() => {
+        if (!open) return;
+        const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+        document.addEventListener('keydown', onKey);
+        return () => document.removeEventListener('keydown', onKey);
+    }, [open, onClose]);
+
+    if (!open) return null;
+
+    const customRows = Array.isArray(product.size_guide) && product.size_guide.length > 0
+        ? product.size_guide.map((r) => ({
+            size: r.size,
+            chest: Number(r.chest_in ?? r.chest ?? 0),
+            length: Number(r.length_in ?? r.length ?? 0),
+            sleeve: r.sleeve_in ?? r.sleeve ?? null,
+            shoulder: r.shoulder_in ?? r.shoulder ?? null,
+            armhole: r.armhole_in ?? r.armhole ?? null,
+        }))
+        : DEFAULT_SIZE_GUIDE;
+
+    const hasFullCols = customRows.some((r) => r.sleeve !== null || r.shoulder !== null || r.armhole !== null);
+    const fmt = (val) => {
+        if (val === null || val === undefined || Number.isNaN(Number(val))) return '—';
+        const n = unit === 'cm' ? Number(val) * 2.54 : Number(val);
+        return n.toFixed(1);
+    };
+    const waHelpUrl = `https://wa.me/${whatsappPhone}?text=${encodeURIComponent(`Assalamu Alaikum! I need size help for: ${product.title}`)}`;
+
+    return (
+        <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Size Guide"
+            onClick={onClose}
+            style={{
+                position: 'fixed',
+                inset: 0,
+                background: 'rgba(15, 23, 42, 0.56)',
+                zIndex: 90,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                padding: 16,
+            }}
+        >
+            <div
+                onClick={(e) => e.stopPropagation()}
+                style={{
+                    width: '100%',
+                    maxWidth: 740,
+                    maxHeight: '92vh',
+                    overflowY: 'auto',
+                    background: '#FFFFFF',
+                    borderRadius: 10,
+                    boxShadow: '0 24px 60px rgba(0, 0, 0, 0.25)',
+                    color: '#111827',
+                }}
+            >
+                {/* Modal Top Bar */}
+                <div style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: '16px 22px',
+                    borderBottom: '1px solid #F1F5F9',
+                }}>
+                    <h2 style={{ margin: 0, fontSize: 19, fontWeight: 500, color: '#111827' }}>Size Guide</h2>
+                    <button
+                        type="button"
+                        onClick={onClose}
+                        aria-label="Close size guide"
+                        style={{
+                            border: 0,
+                            background: 'transparent',
+                            color: '#374151',
+                            cursor: 'pointer',
+                            padding: 4,
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                        }}
+                    >
+                        <X size={20} />
+                    </button>
+                </div>
+
+                {/* Inner Sheet */}
+                <div style={{ padding: '20px 26px 24px' }}>
+                    {/* Product Title + Store Badge */}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, marginBottom: 14, flexWrap: 'wrap' }}>
+                        <div>
+                            <div style={{ fontSize: 17, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.02em', color: '#111827' }}>
+                                {product.title}
+                            </div>
+                            <div style={{ fontSize: 12.5, color: '#6B7280', marginTop: 2, display: 'flex', alignItems: 'center', gap: 10 }}>
+                                <span>Size Guide · Measurements in {unit === 'in' ? 'inches' : 'cm'}</span>
+                                <span style={{ display: 'inline-flex', border: '1px solid #D1D5DB', borderRadius: 3, overflow: 'hidden' }}>
+                                    {['in', 'cm'].map((u) => (
+                                        <button
+                                            key={u}
+                                            type="button"
+                                            onClick={() => setUnit(u)}
+                                            style={{
+                                                border: 0,
+                                                padding: '1px 7px',
+                                                fontSize: 11,
+                                                fontWeight: 600,
+                                                cursor: 'pointer',
+                                                background: unit === u ? '#0F172A' : '#FFFFFF',
+                                                color: unit === u ? '#FFFFFF' : '#4B5563',
+                                            }}
+                                        >
+                                            {u}
+                                        </button>
+                                    ))}
+                                </span>
+                            </div>
+                        </div>
+                        <div style={{
+                            border: '1.5px solid #111827',
+                            padding: '5px 10px',
+                            fontFamily: 'var(--sf-font-brand)',
+                            fontSize: 13,
+                            fontWeight: 600,
+                            letterSpacing: '0.18em',
+                            color: '#111827',
+                        }}>
+                            {storeName || 'AULIRO'}
+                        </div>
+                    </div>
+
+                    {/* Clean Original Flat-Lay Garment Measurement Diagram */}
+                    <div style={{ display: 'flex', justifyContent: 'center', margin: '6px 0 18px' }}>
+                        <svg viewBox="0 0 560 270" style={{ width: '100%', maxWidth: 500, height: 'auto', display: 'block' }} aria-label="Garment measurement diagram">
+                            {/* Garment Outline */}
+                            <path
+                                d="M242 42 L262 32 L298 32 L318 42 L352 62 L392 222 L366 229 L338 118 L338 242 L222 242 L222 118 L194 229 L168 222 L208 62 Z"
+                                fill="#F8FAFC"
+                                stroke="#334155"
+                                strokeWidth="1.5"
+                            />
+                            {/* Collar */}
+                            <path d="M250 38 Q280 56 310 38 L302 68 Q280 82 258 68 Z" fill="#E2E8F0" stroke="#334155" strokeWidth="1.2" />
+                            {/* Center Line */}
+                            <line x1="280" y1="68" x2="280" y2="242" stroke="#64748B" strokeWidth="1.1" />
+                            {/* Cuffs & Hem */}
+                            <line x1="170" y1="212" x2="196" y2="219" stroke="#475569" strokeWidth="1.1" />
+                            <line x1="364" y1="219" x2="390" y2="212" stroke="#475569" strokeWidth="1.1" />
+                            <line x1="222" y1="228" x2="338" y2="228" stroke="#475569" strokeWidth="1.1" />
+                            {/* Side Pockets */}
+                            <line x1="236" y1="168" x2="236" y2="206" stroke="#64748B" strokeWidth="1" />
+                            <line x1="324" y1="168" x2="324" y2="206" stroke="#64748B" strokeWidth="1" />
+
+                            {/* Shoulder to Shoulder */}
+                            <line x1="208" y1="20" x2="352" y2="20" stroke="#0F172A" strokeWidth="1.1" strokeDasharray="3 2" />
+                            <line x1="208" y1="14" x2="208" y2="62" stroke="#94A3B8" strokeWidth="0.9" strokeDasharray="2 2" />
+                            <line x1="352" y1="14" x2="352" y2="62" stroke="#94A3B8" strokeWidth="0.9" strokeDasharray="2 2" />
+                            <text x="280" y="13" textAnchor="middle" fontSize="11" fontWeight="700" fill="#0F172A">Shoulder to shoulder</text>
+
+                            {/* Full Chest */}
+                            <line x1="222" y1="124" x2="338" y2="124" stroke="#0F172A" strokeWidth="1.1" strokeDasharray="3 2" />
+                            <rect x="251" y="110" width="58" height="13" fill="#FFFFFF" opacity="0.92" />
+                            <text x="280" y="120" textAnchor="middle" fontSize="10.5" fontWeight="700" fill="#0F172A">Full chest</text>
+
+                            {/* Front Length (HPS) */}
+                            <line x1="258" y1="36" x2="258" y2="242" stroke="#0F172A" strokeWidth="1.1" strokeDasharray="3 2" />
+                            <text x="252" y="176" textAnchor="middle" fontSize="10" fontWeight="600" fill="#0F172A" transform="rotate(-90 252 176)">Front length (HPS)</text>
+
+                            {/* Armhole */}
+                            <line x1="158" y1="84" x2="220" y2="96" stroke="#334155" strokeWidth="1" />
+                            <text x="152" y="88" textAnchor="end" fontSize="11" fontWeight="600" fill="#0F172A">Armhole</text>
+
+                            {/* Sleeve Length */}
+                            <path d="M358 66 Q388 138 400 220" fill="none" stroke="#0F172A" strokeWidth="1.1" strokeDasharray="3 2" />
+                            <line x1="382" y1="112" x2="412" y2="86" stroke="#334155" strokeWidth="1" />
+                            <text x="417" y="88" textAnchor="start" fontSize="11" fontWeight="600" fill="#0F172A">Sleeve length</text>
+                        </svg>
+                    </div>
+
+                    {/* Measurement Table */}
+                    <div style={{ overflowX: 'auto' }}>
+                        <table style={{ width: '100%', borderCollapse: 'separate', borderSpacing: '3px 3px', fontSize: 13.5, textAlign: 'center' }}>
+                            <thead>
+                                <tr>
+                                    <th style={{ background: '#FAD58D', color: '#111827', padding: '8px 6px', fontSize: 10.5, fontWeight: 700, letterSpacing: '0.04em' }}>SIZE</th>
+                                    <th style={{ background: '#FAD58D', color: '#111827', padding: '8px 6px', fontSize: 10.5, fontWeight: 700, letterSpacing: '0.04em' }}>FULL<br />CHEST</th>
+                                    <th style={{ background: '#FAD58D', color: '#111827', padding: '8px 6px', fontSize: 10.5, fontWeight: 700, letterSpacing: '0.04em' }}>FRONT<br />LENGTH</th>
+                                    {hasFullCols && (
+                                        <>
+                                            <th style={{ background: '#FAD58D', color: '#111827', padding: '8px 6px', fontSize: 10.5, fontWeight: 700, letterSpacing: '0.04em' }}>SLEEVE<br />LENGTH</th>
+                                            <th style={{ background: '#FAD58D', color: '#111827', padding: '8px 6px', fontSize: 10.5, fontWeight: 700, letterSpacing: '0.04em' }}>SHOULDER<br />TO SHOULDER</th>
+                                            <th style={{ background: '#FAD58D', color: '#111827', padding: '8px 6px', fontSize: 10.5, fontWeight: 700, letterSpacing: '0.04em' }}>ARMHOLE</th>
+                                        </>
+                                    )}
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {customRows.map((row, idx) => {
+                                    const bg = idx % 2 === 0 ? '#FFFFFF' : '#EBEBEB';
+                                    return (
+                                        <tr key={row.size}>
+                                            <td style={{ background: bg, padding: '8px 6px', fontWeight: 700, color: '#111827' }}>{row.size}</td>
+                                            <td style={{ background: bg, padding: '8px 6px', color: '#1F2937' }}>{fmt(row.chest)}</td>
+                                            <td style={{ background: bg, padding: '8px 6px', color: '#1F2937' }}>{fmt(row.length)}</td>
+                                            {hasFullCols && (
+                                                <>
+                                                    <td style={{ background: bg, padding: '8px 6px', color: '#1F2937' }}>{fmt(row.sleeve)}</td>
+                                                    <td style={{ background: bg, padding: '8px 6px', color: '#1F2937' }}>{fmt(row.shoulder)}</td>
+                                                    <td style={{ background: bg, padding: '8px 6px', color: '#1F2937' }}>{fmt(row.armhole)}</td>
+                                                </>
+                                            )}
+                                        </tr>
+                                    );
+                                })}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    {/* Notes */}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 16, flexWrap: 'wrap', marginTop: 10, fontSize: 11, color: '#4B5563', lineHeight: 1.45 }}>
+                        <div>
+                            <div>Full chest is twice the flat width from armpit to armpit.</div>
+                            <div>Measure front length from the high point of the shoulder (HPS) to the hem.</div>
+                            <div>Measure the sleeve from the shoulder seam to the cuff.</div>
+                            <div style={{ fontStyle: 'italic', marginTop: 4 }}>
+                                These are flat-lay garment measurements. For the best fit, compare them with a similar piece you already own.
+                            </div>
+                        </div>
+                        <div style={{ fontWeight: 700, color: '#111827', whiteSpace: 'nowrap' }}>
+                            Tolerance ±{unit === 'in' ? '0.5 in' : '1.3 cm'}
+                        </div>
+                    </div>
+                </div>
+
+                {/* Modal Footer CTA */}
+                <div style={{
+                    borderTop: '1px solid #F1F5F9',
+                    padding: '16px 22px 22px',
+                    textAlign: 'center',
+                }}>
+                    <div style={{ fontSize: 13, color: '#374151', marginBottom: 10 }}>
+                        <strong>Not sure about size?</strong> Get our expert assistance.
+                    </div>
+                    <a
+                        href={waHelpUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: 8,
+                            background: '#228BE6',
+                            color: '#FFFFFF',
+                            padding: '10px 22px',
+                            borderRadius: 6,
+                            fontSize: 13.5,
+                            fontWeight: 600,
+                            textDecoration: 'none',
+                        }}
+                    >
+                        <MessageCircle size={16} />
+                        Get in Touch on WhatsApp
+                    </a>
+                </div>
+            </div>
+        </div>
+    );
+}
 
 export default function Product({ product, related = [] }) {
     const { store } = usePage().props;
@@ -376,7 +656,7 @@ export default function Product({ product, related = [] }) {
                             {/* Size Measurement Link */}
                             <button
                                 type="button"
-                                onClick={() => setShowSizeGuide((v) => !v)}
+                                onClick={() => setShowSizeGuide(true)}
                                 style={{
                                     display: 'inline-flex',
                                     alignItems: 'center',
@@ -393,33 +673,6 @@ export default function Product({ product, related = [] }) {
                                 <Ruler size={15} strokeWidth={1.6} />
                                 Size Measurement
                             </button>
-
-                            {showSizeGuide && (
-                                <div style={{ border: '1px solid #E5E7EB', padding: 12, marginBottom: 16, fontSize: 12.5, background: '#F9FAFB' }}>
-                                    {product.size_guide?.length > 0 ? (
-                                        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                                            <thead>
-                                                <tr style={{ borderBottom: '1px solid #E5E7EB' }}>
-                                                    <th style={{ textAlign: 'left', padding: 6 }}>Size</th>
-                                                    <th style={{ textAlign: 'left', padding: 6 }}>Chest (in)</th>
-                                                    <th style={{ textAlign: 'left', padding: 6 }}>Length (in)</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                {product.size_guide.map((row) => (
-                                                    <tr key={row.size} style={{ borderBottom: '1px solid #E5E7EB' }}>
-                                                        <td style={{ padding: 6 }}>{row.size}</td>
-                                                        <td style={{ padding: 6 }}>{row.chest_in}&quot;</td>
-                                                        <td style={{ padding: 6 }}>{row.length_in}&quot;</td>
-                                                    </tr>
-                                                ))}
-                                            </tbody>
-                                        </table>
-                                    ) : (
-                                        <div>Standard Bangladesh tailoring. Need exact measurements? Tap <strong>Order On WhatsApp</strong> below for sizing help.</div>
-                                    )}
-                                </div>
-                            )}
 
                             {/* Quantity */}
                             <div style={{ marginBottom: 16 }}>
@@ -754,6 +1007,13 @@ export default function Product({ product, related = [] }) {
                     Buy It Now
                 </button>
             </div>
+            <SizeGuideModal
+                open={showSizeGuide}
+                onClose={() => setShowSizeGuide(false)}
+                product={product}
+                storeName={store?.name || 'AULIRO'}
+                whatsappPhone={whatsappPhone}
+            />
         </StorefrontLayout>
     );
 }
