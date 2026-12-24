@@ -123,7 +123,7 @@ export default function StorefrontLayout({ children }) {
                             <p style={{ margin: '10px 0 0', color: '#94A3B8', fontSize: 12 }}>{store?.address}</p>
                         </div>
                         <div>
-                            <div style={{ color: '#FCD34D', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', fontSize: 11, marginBottom: 12 }}>Shop</div>
+                            <div style={{ color: '#EE7E3C', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', fontSize: 11, marginBottom: 12 }}>Shop</div>
                             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                                 {navCategories.slice(0, 5).map((c) => (
                                     <Link key={c.id} href={`/collections/${c.slug}`}>{c.name}</Link>
@@ -131,7 +131,7 @@ export default function StorefrontLayout({ children }) {
                             </div>
                         </div>
                         <div>
-                            <div style={{ color: '#FCD34D', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', fontSize: 11, marginBottom: 12 }}>Customer Care</div>
+                            <div style={{ color: '#EE7E3C', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', fontSize: 11, marginBottom: 12 }}>Customer Care</div>
                             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                                 <Link href="/track-order">Track Your Order</Link>
                                 <Link href="/pages/delivery-exchange">Delivery & Exchange</Link>
@@ -140,13 +140,13 @@ export default function StorefrontLayout({ children }) {
                             </div>
                         </div>
                         <div>
-                            <div style={{ color: '#FCD34D', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', fontSize: 11, marginBottom: 12 }}>Studio & Support</div>
+                            <div style={{ color: '#EE7E3C', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', fontSize: 11, marginBottom: 12 }}>Studio & Support</div>
                             <p style={{ margin: '0 0 6px' }}>{store?.phone}</p>
                             <p style={{ margin: '0 0 12px' }}>{store?.email}</p>
                             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, fontSize: 11 }}>
-                                <span style={{ border: '1px solid rgba(252,211,77,0.45)', color: '#FDE68A', padding: '3px 8px' }}>COD</span>
-                                <span style={{ border: '1px solid rgba(252,211,77,0.45)', color: '#FDE68A', padding: '3px 8px' }}>bKash</span>
-                                <span style={{ border: '1px solid rgba(252,211,77,0.45)', color: '#FDE68A', padding: '3px 8px' }}>Bank</span>
+                                <span style={{ border: '1px solid rgba(238,126,60,0.6)', color: '#FBD3B6', padding: '3px 8px' }}>COD</span>
+                                <span style={{ border: '1px solid rgba(238,126,60,0.6)', color: '#FBD3B6', padding: '3px 8px' }}>bKash</span>
+                                <span style={{ border: '1px solid rgba(238,126,60,0.6)', color: '#FBD3B6', padding: '3px 8px' }}>Bank</span>
                             </div>
                         </div>
                     </div>
