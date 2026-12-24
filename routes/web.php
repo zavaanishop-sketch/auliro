@@ -1,0 +1,113 @@
+<?php
+
+use App\Http\Controllers\AccountController;
+use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
+use App\Http\Controllers\Admin\OrderController as AdminOrderController;
+use App\Http\Controllers\Admin\ProductController as AdminProductController;
+use App\Http\Controllers\Admin\StoreAdminController;
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CartController;
+use App\Http\Controllers\CheckoutController;
+use App\Http\Controllers\StorefrontController;
+use Illuminate\Support\Facades\Route;
+
+// Public Storefront
+Route::get('/', [StorefrontController::class, 'home'])->name('home');
+Route::get('/shop', [StorefrontController::class, 'collection'])->name('collection.all');
+Route::get('/collections/{slug}', [StorefrontController::class, 'collection'])->name('collection.show');
+Route::get('/search', [StorefrontController::class, 'collection'])->name('search');
+Route::get('/search/suggestions', [StorefrontController::class, 'searchSuggestions'])->name('search.suggestions');
+Route::get('/products/{slug}', [StorefrontController::class, 'product'])->name('product.show');
+Route::get('/pages/{slug}', [StorefrontController::class, 'page'])->name('page.show');
+Route::get('/track-order', [StorefrontController::class, 'trackOrder'])
+    ->middleware('throttle:30,1')
+    ->name('track-order');
+
+// Cart & Buy Now
+Route::get('/cart', [CartController::class, 'index'])->name('cart.index');
+Route::post('/cart/add', [CartController::class, 'add'])->name('cart.add');
+Route::patch('/cart/items/{itemId}', [CartController::class, 'update'])->name('cart.update');
+Route::delete('/cart/items/{itemId}', [CartController::class, 'remove'])->name('cart.remove');
+Route::post('/cart/coupon', [CartController::class, 'applyCoupon'])->name('cart.coupon.apply');
+Route::delete('/cart/coupon', [CartController::class, 'removeCoupon'])->name('cart.coupon.remove');
+
+// Guest One-Page Checkout
+Route::get('/checkout', [CheckoutController::class, 'index'])->name('checkout.index');
+Route::get('/checkout/quote', [CheckoutController::class, 'quote'])->name('checkout.quote');
+Route::post('/checkout', [CheckoutController::class, 'store'])->name('checkout.store');
+Route::get('/checkout/confirmation/{orderNumber}', [CheckoutController::class, 'confirmation'])->name('checkout.confirmation');
+
+// Authentication
+Route::middleware('guest')->group(function (): void {
+    Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
+    Route::post('/login', [AuthController::class, 'login'])->name('login.attempt');
+    Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
+    Route::post('/register', [AuthController::class, 'register'])->name('register.store');
+});
+Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
+
+// Customer Account
+Route::middleware('auth')->prefix('account')->name('account.')->group(function (): void {
+    Route::get('/', [AccountController::class, 'index'])->name('index');
+    Route::get('/orders/{orderNumber}', [AccountController::class, 'showOrder'])->name('orders.show');
+});
+
+// WordPress / WooCommerce-style Admin Panel (/admin)
+Route::middleware(['auth', 'permission:admin.access'])->prefix('admin')->name('admin.')->group(function (): void {
+    Route::get('/', [AdminDashboardController::class, 'index'])->name('dashboard');
+
+    // Products
+    Route::middleware('permission:products.view')->group(function (): void {
+        Route::get('/products', [AdminProductController::class, 'index'])->name('products.index');
+    });
+    Route::middleware('permission:products.manage')->group(function (): void {
+        Route::get('/products/create', [AdminProductController::class, 'create'])->name('products.create');
+        Route::post('/products', [AdminProductController::class, 'store'])->name('products.store');
+        Route::get('/products/{product}/edit', [AdminProductController::class, 'edit'])->name('products.edit');
+        Route::put('/products/{product}', [AdminProductController::class, 'update'])->name('products.update');
+        Route::delete('/products/{product}', [AdminProductController::class, 'destroy'])->name('products.destroy');
+    });
+
+    // Orders
+    Route::middleware('permission:orders.view')->group(function (): void {
+        Route::get('/orders', [AdminOrderController::class, 'index'])->name('orders.index');
+        Route::get('/orders/{order}', [AdminOrderController::class, 'show'])->name('orders.show');
+    });
+    Route::middleware('permission:orders.manage')->group(function (): void {
+        Route::patch('/orders/{order}/status', [AdminOrderController::class, 'updateStatus'])->name('orders.status');
+        Route::post('/orders/{order}/payments', [AdminOrderController::class, 'recordPayment'])->name('orders.payments');
+        Route::post('/orders/{order}/notes', [AdminOrderController::class, 'addNote'])->name('orders.notes');
+    });
+    Route::middleware('permission:orders.refund')->group(function (): void {
+        Route::post('/orders/{order}/refund', [AdminOrderController::class, 'refund'])->name('orders.refund');
+    });
+
+    // Operations, Marketing, Appearance, Analytics & Settings
+    Route::get('/inventory', [StoreAdminController::class, 'inventory'])
+        ->middleware('permission:inventory.manage')
+        ->name('inventory.index');
+    Route::get('/customers', [StoreAdminController::class, 'customers'])
+        ->middleware('permission:customers.view')
+        ->name('customers.index');
+    Route::get('/coupons', [StoreAdminController::class, 'coupons'])
+        ->middleware('permission:marketing.manage')
+        ->name('coupons.index');
+    Route::post('/coupons', [StoreAdminController::class, 'storeCoupon'])
+        ->middleware('permission:marketing.manage')
+        ->name('coupons.store');
+    Route::get('/appearance/homepage', [StoreAdminController::class, 'homepage'])
+        ->middleware('permission:appearance.manage')
+        ->name('appearance.homepage');
+    Route::put('/appearance/homepage', [StoreAdminController::class, 'updateHomepage'])
+        ->middleware('permission:appearance.manage')
+        ->name('appearance.homepage.update');
+    Route::get('/analytics', [StoreAdminController::class, 'analytics'])
+        ->middleware('permission:reports.view')
+        ->name('analytics.index');
+    Route::get('/settings', [StoreAdminController::class, 'settings'])
+        ->middleware('permission:settings.manage')
+        ->name('settings.index');
+    Route::put('/settings', [StoreAdminController::class, 'updateSettings'])
+        ->middleware('permission:settings.manage')
+        ->name('settings.update');
+});

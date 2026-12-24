@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1200" width="900" height="1200">
+  <rect width="900" height="1200" fill="#EFE7DF"/>
+  <rect x="44" y="44" width="812" height="1112" fill="none" stroke="#682838" stroke-opacity="0.16" stroke-width="2"/>
+  <path d="M310 380 Q450 280 590 380 L650 860 Q450 920 250 860 Z" fill="#682838" fill-opacity="0.10"/>
+  <path d="M360 350 Q450 420 540 350" fill="none" stroke="#682838" stroke-opacity="0.32" stroke-width="3"/>
+  <circle cx="450" cy="560" r="145" fill="none" stroke="#682838" stroke-opacity="0.15" stroke-width="1.5"/>
+  <text x="450" y="995" text-anchor="middle" font-family="Georgia, serif" font-size="22" letter-spacing="6" fill="#682838" fill-opacity="0.72">ACCESSORIES</text>
+  <text x="450" y="1048" text-anchor="middle" font-family="Georgia, serif" font-size="30" fill="#211F1D" fill-opacity="0.82">Woven Jute Clutch — Ivory</text>
+  <text x="450" y="1098" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" letter-spacing="4" fill="#635E58" fill-opacity="0.65">AULIRO STUDIO · DHAKA</text>
+</svg>
