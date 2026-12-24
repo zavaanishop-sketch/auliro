@@ -232,4 +232,14 @@ class CommerceAcceptanceTest extends TestCase
         $this->actingAs($admin)->get('/admin/media/create')->assertOk();
         $this->actingAs($agent)->get('/admin/media')->assertForbidden();
     }
+
+    public function test_pages_and_visual_builder_accessible_to_admin_and_blocked_for_order_agent(): void
+    {
+        $admin = User::query()->where('email', 'admin@auliro.local')->firstOrFail();
+        $agent = User::query()->where('email', 'agent@auliro.local')->firstOrFail();
+
+        $this->actingAs($admin)->get('/admin/pages')->assertOk();
+        $this->actingAs($admin)->get('/admin/pages/create')->assertOk();
+        $this->actingAs($agent)->get('/admin/pages')->assertForbidden();
+    }
 }

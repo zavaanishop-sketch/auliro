@@ -280,7 +280,20 @@ class StorefrontController extends Controller
     {
         $page = Page::query()->where('slug', $slug)->where('status', 'published')->firstOrFail();
 
-        return Inertia::render('Storefront/Page', ['page' => $page]);
+        $sampleProducts = Product::query()
+            ->published()
+            ->whereNotNull('featured_media_id')
+            ->with(['featuredMedia', 'variants.attributeTerms.attribute', 'variants.media'])
+            ->latest('published_at')
+            ->take(8)
+            ->get()
+            ->map(fn (Product $p) => $p->toCardArray())
+            ->all();
+
+        return Inertia::render('Storefront/Page', [
+            'page' => $page,
+            'products' => $sampleProducts,
+        ]);
     }
 
     public function trackOrder(Request $request): Response

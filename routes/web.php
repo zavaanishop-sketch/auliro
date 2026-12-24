@@ -4,6 +4,7 @@ use App\Http\Controllers\AccountController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\MediaController as AdminMediaController;
 use App\Http\Controllers\Admin\OrderController as AdminOrderController;
+use App\Http\Controllers\Admin\PageController as AdminPageController;
 use App\Http\Controllers\Admin\ProductController as AdminProductController;
 use App\Http\Controllers\Admin\StoreAdminController;
 use App\Http\Controllers\AuthController;
@@ -89,6 +90,15 @@ Route::middleware(['auth', 'permission:admin.access'])->prefix('admin')->name('a
     Route::post('/media', [AdminMediaController::class, 'store'])->name('media.store');
     Route::patch('/media/{media}', [AdminMediaController::class, 'update'])->name('media.update');
     Route::delete('/media/{media}', [AdminMediaController::class, 'destroy'])->name('media.destroy');
+
+    // Pages & Elementor-style Visual Drag-and-Drop Page Builder
+    Route::get('/pages', [AdminPageController::class, 'index'])->name('pages.index');
+    Route::get('/pages/create', [AdminPageController::class, 'create'])->name('pages.create');
+    Route::post('/pages', [AdminPageController::class, 'store'])->name('pages.store');
+    Route::get('/pages/{page}/builder', [AdminPageController::class, 'builder'])->name('pages.builder');
+    Route::put('/pages/{page}/builder', [AdminPageController::class, 'updateBuilder'])->name('pages.builder.update');
+    Route::post('/pages/{page}/duplicate', [AdminPageController::class, 'duplicate'])->name('pages.duplicate');
+    Route::delete('/pages/{page}', [AdminPageController::class, 'destroy'])->name('pages.destroy');
 
     // Operations, Marketing, Appearance, Analytics & Settings
     Route::get('/inventory', [StoreAdminController::class, 'inventory'])

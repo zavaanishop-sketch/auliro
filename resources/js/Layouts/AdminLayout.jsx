@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, router, usePage } from '@inertiajs/react';
 import {
-    BarChart3, ExternalLink, Home, Image, LayoutDashboard, LogOut, Menu, Package,
+    BarChart3, ExternalLink, FileText, Home, Image, LayoutDashboard, LogOut, Menu, Package,
     Settings, ShoppingCart, Tag, Users, Warehouse,
 } from 'lucide-react';
 
@@ -16,6 +16,15 @@ const navItems = [
         children: [
             { label: 'Library', href: '/admin/media', exact: true },
             { label: 'Add Media File', href: '/admin/media/create', exact: true },
+        ],
+    },
+    {
+        label: 'Pages',
+        href: '/admin/pages',
+        icon: FileText,
+        children: [
+            { label: 'All Pages', href: '/admin/pages', exact: true },
+            { label: 'Add Page', href: '/admin/pages/create', exact: true },
         ],
     },
     { label: 'Inventory', href: '/admin/inventory', icon: Warehouse },
