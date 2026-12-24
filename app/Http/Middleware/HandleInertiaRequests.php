@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Models\Category;
 use App\Models\Setting;
 use App\Services\CartService;
+use App\Services\PricingService;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -54,10 +55,36 @@ class HandleInertiaRequests extends Middleware
                 ->orderBy('sort_order')
                 ->get(['id', 'name', 'name_bn', 'slug']),
             'cartCount' => fn () => app(CartService::class)->itemCount($request),
+            'cartSummary' => function () use ($request) {
+                $cartService = app(CartService::class);
+                if ($cartService->itemCount($request) === 0) {
+                    return [
+                        'lines' => [],
+                        'subtotal_minor' => 0,
+                        'subtotal_formatted' => '৳0',
+                    ];
+                }
+                $cart = $cartService->getOrCreateCart($request, 'cart');
+                $summary = app(PricingService::class)->calculateCart(
+                    $cart,
+                    null,
+                    null,
+                    $request->user()?->email,
+                    $request->user()?->phone,
+                    $request->user()?->id,
+                );
+
+                return [
+                    'lines' => $summary['lines'] ?? [],
+                    'subtotal_minor' => $summary['subtotal_minor'] ?? 0,
+                    'subtotal_formatted' => $summary['subtotal_formatted'] ?? '৳0',
+                ];
+            },
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),
                 'error' => fn () => $request->session()->get('error'),
                 'notice' => fn () => $request->session()->get('notice'),
+                'open_cart' => fn () => (bool) $request->session()->get('open_cart', false),
             ],
         ];
     }

@@ -1,10 +1,18 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, usePage } from '@inertiajs/react';
 import { Menu, Search, ShoppingBag, User, X } from 'lucide-react';
+import CartDrawer from '../Components/CartDrawer';
 
 export default function StorefrontLayout({ children }) {
-    const { store, navCategories = [], cartCount = 0, auth, flash } = usePage().props;
+    const { store, navCategories = [], cartCount = 0, cartSummary, auth, flash } = usePage().props;
     const [menuOpen, setMenuOpen] = useState(false);
+    const [cartOpen, setCartOpen] = useState(false);
+
+    useEffect(() => {
+        if (flash?.open_cart) {
+            setCartOpen(true);
+        }
+    }, [flash?.open_cart]);
 
     return (
         <div className="sf-shell">
@@ -43,10 +51,15 @@ export default function StorefrontLayout({ children }) {
                         >
                             <User size={19} />
                         </Link>
-                        <Link href="/cart" className="sf-icon-btn" aria-label={`Bag (${cartCount})`}>
+                        <button
+                            type="button"
+                            className="sf-icon-btn"
+                            aria-label={`Bag (${cartCount})`}
+                            onClick={() => setCartOpen(true)}
+                        >
                             <ShoppingBag size={19} />
                             <span className="sf-bag-count">{cartCount}</span>
-                        </Link>
+                        </button>
                     </div>
                 </div>
 
@@ -143,6 +156,13 @@ export default function StorefrontLayout({ children }) {
                     </div>
                 </div>
             </footer>
+
+            <CartDrawer
+                open={cartOpen}
+                onClose={() => setCartOpen(false)}
+                cartCount={cartCount}
+                cartSummary={cartSummary}
+            />
         </div>
     );
 }

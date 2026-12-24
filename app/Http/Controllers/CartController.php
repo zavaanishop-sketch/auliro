@@ -63,7 +63,7 @@ class CartController extends Controller
                 (int) ($data['quantity'] ?? 1),
             );
 
-            return back()->with('success', 'Added to your bag.');
+            return back()->with('success', 'Added to your bag.')->with('open_cart', true);
         } catch (RuntimeException $e) {
             return back()->with('error', $e->getMessage());
         }
