@@ -269,7 +269,7 @@ export default function PageBuilder({ page, mediaList = [], sampleProducts = [] 
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <a href={`/pages/${slug}`} target="_blank" rel="noreferrer" style={{ color: '#C3C4C7', padding: '5px 8px', display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12 }}>
+                    <a href={slug === 'home' ? '/' : `/pages/${slug}`} target="_blank" rel="noreferrer" style={{ color: '#C3C4C7', padding: '5px 8px', display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12 }}>
                         <Eye size={14} /> Preview
                     </a>
                     <button type="button" onClick={() => savePage('draft')} disabled={saving} style={{ background: '#3C434A', color: '#fff', border: 0, borderRadius: 3, padding: '6px 12px', cursor: 'pointer', fontSize: 12.5 }}>

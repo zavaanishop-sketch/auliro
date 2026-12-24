@@ -19,6 +19,28 @@ class StorefrontController extends Controller
 {
     public function home(): Response
     {
+        $frontPage = Page::query()
+            ->where('status', 'published')
+            ->where(fn ($q) => $q->where('template', 'front_page')->orWhere('slug', 'home'))
+            ->first();
+
+        if ($frontPage && is_array($frontPage->builder_json) && count($frontPage->builder_json) > 0) {
+            $products = Product::query()
+                ->published()
+                ->whereNotNull('featured_media_id')
+                ->with(['featuredMedia', 'variants.attributeTerms.attribute', 'variants.media'])
+                ->latest('published_at')
+                ->take(8)
+                ->get()
+                ->map(fn (Product $p) => $p->toCardArray())
+                ->all();
+
+            return Inertia::render('Storefront/Page', [
+                'page' => $frontPage,
+                'products' => $products,
+            ]);
+        }
+
         $sections = HomeSection::query()
             ->where('is_active', true)
             ->orderBy('sort_order')

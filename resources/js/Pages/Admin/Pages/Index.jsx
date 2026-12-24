@@ -46,8 +46,11 @@ export default function PagesIndex({ pages, filters, counts }) {
                                         <Link href={`/admin/pages/${p.id}/builder`} style={{ color: 'var(--adm-accent)', fontWeight: 600 }}>
                                             {p.title}
                                         </Link>
+                                        {p.is_front_page && (
+                                            <span style={{ fontWeight: 600, color: '#50575E', marginLeft: 6 }}>— Front Page</span>
+                                        )}
                                     </td>
-                                    <td><code>/pages/{p.slug}</code></td>
+                                    <td><code>{p.is_front_page ? '/' : `/pages/${p.slug}`}</code></td>
                                     <td>
                                         {p.has_builder ? (
                                             <span className="adm-pill adm-pill-blue">{p.blocks_count} blocks</span>
@@ -65,11 +68,9 @@ export default function PagesIndex({ pages, filters, counts }) {
                                         <Link href={`/admin/pages/${p.id}/builder`} className="adm-btn" style={{ padding: '4px 10px', fontSize: 12 }}>
                                             <LayoutTemplate size={13} /> Edit with Builder
                                         </Link>
-                                        {p.status === 'published' && (
-                                            <a href={`/pages/${p.slug}`} target="_blank" rel="noreferrer" className="adm-btn adm-btn-secondary" style={{ padding: '4px 10px', fontSize: 12 }}>
-                                                View
-                                            </a>
-                                        )}
+                                        <a href={p.view_url} target="_blank" rel="noreferrer" className="adm-btn adm-btn-secondary" style={{ padding: '4px 10px', fontSize: 12 }}>
+                                            View
+                                        </a>
                                         <button
                                             type="button"
                                             className="adm-btn adm-btn-secondary"
